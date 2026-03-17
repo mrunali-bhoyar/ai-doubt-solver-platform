@@ -12,7 +12,8 @@ import {
   Languages,
   HelpCircle,
   GraduationCap,
-  ShieldCheck
+  ShieldCheck,
+  Star
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -21,12 +22,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { useUser, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
 import { doc } from "firebase/firestore";
+import { usePathname } from "next/navigation";
 
 const navItems = [
   { icon: LayoutDashboard, label: "Feed", href: "/" },
   { icon: HelpCircle, label: "Unanswered", href: "/unanswered" },
   { icon: Trophy, label: "Leaderboard", href: "/leaderboard" },
-  { icon: ShieldCheck, label: "Teacher Hub", href: "/profile" },
 ];
 
 const categories = [
@@ -40,6 +41,7 @@ const categories = [
 export function Sidebar() {
   const { user } = useUser();
   const db = useFirestore();
+  const pathname = usePathname();
   
   const userDocRef = useMemoFirebase(() => user ? doc(db, 'users', user.uid) : null, [db, user]);
   const { data: profileData } = useDoc(userDocRef);
@@ -54,7 +56,7 @@ export function Sidebar() {
   const currentRank = rankNames[level - 1];
   
   const nextLevelPoints = level === 1 ? 50 : level === 2 ? 200 : level === 3 ? 500 : level === 4 ? 1000 : points;
-  const progress = Math.min((points / nextLevelPoints) * 100, 100);
+  const progress = Math.min((points / (nextLevelPoints || 1)) * 100, 100);
 
   return (
     <div className="space-y-8">
@@ -63,14 +65,30 @@ export function Sidebar() {
           <Link
             key={item.label}
             href={item.href}
-            className="flex items-center justify-between px-4 py-3.5 text-sm font-bold rounded-2xl transition-all hover:bg-white hover:text-primary group shadow-none hover:shadow-sm"
+            className={`flex items-center justify-between px-4 py-3.5 text-sm font-bold rounded-2xl transition-all group shadow-none hover:shadow-sm ${
+              pathname === item.href ? 'bg-primary text-white' : 'hover:bg-white hover:text-primary'
+            }`}
           >
             <div className="flex items-center gap-3">
-              <item.icon className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" />
+              <item.icon className={`h-5 w-5 ${pathname === item.href ? 'text-white' : 'text-muted-foreground group-hover:text-primary'}`} />
               <span>{item.label}</span>
             </div>
           </Link>
         ))}
+        {isTeacher && (
+          <Link
+            href="/teacher-hub"
+            className={`flex items-center justify-between px-4 py-3.5 text-sm font-bold rounded-2xl transition-all group shadow-none hover:shadow-sm mt-4 border-2 border-primary/20 bg-primary/5 hover:bg-primary/10 ${
+              pathname === "/teacher-hub" ? 'bg-primary text-white border-primary' : 'text-primary'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <ShieldCheck className={`h-5 w-5 ${pathname === "/teacher-hub" ? 'text-white' : 'text-primary'}`} />
+              <span>Teacher Hub</span>
+            </div>
+            <Star className="h-3 w-3 fill-current text-yellow-500" />
+          </Link>
+        )}
       </nav>
 
       <div className="space-y-4">
@@ -82,7 +100,9 @@ export function Sidebar() {
             <Link
               key={item.label}
               href={item.href}
-              className="flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-2xl transition-all hover:bg-white hover:text-primary group"
+              className={`flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-2xl transition-all hover:bg-white hover:text-primary group ${
+                pathname === item.href ? 'bg-white text-primary shadow-sm' : ''
+              }`}
             >
               <item.icon className="h-4 w-4 text-muted-foreground group-hover:text-primary" />
               <span>{item.label}</span>

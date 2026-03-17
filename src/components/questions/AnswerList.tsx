@@ -10,7 +10,8 @@ import {
   Send,
   ShieldCheck,
   UserCheck,
-  GraduationCap
+  GraduationCap,
+  Award
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -170,10 +171,11 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
 
     addDoc(collection(db, 'answers'), answerData)
       .then(async () => {
+        // Teachers get more points for posting solutions
         updateDoc(doc(db, 'users', user.uid), { points: increment(isTeacher ? 20 : 5) }).catch(() => {});
         updateDoc(doc(db, 'questions', questionId), { answerCount: increment(1) }).catch(() => {});
         setNewAnswer("");
-        toast({ title: isTeacher ? "Official Solution Posted!" : "Answer Posted!" });
+        toast({ title: isTeacher ? "Official Solution Published!" : "Answer Posted!" });
       })
       .catch(async (e) => {
         errorEmitter.emit('permission-error', new FirestorePermissionError({
@@ -192,7 +194,12 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
       isTrusted: true,
       verifiedBy: user?.uid
     }).then(() => {
-      toast({ title: "Verified!", description: "This answer is now marked as Educator Trusted." });
+      // Award teacher points for verification
+      updateDoc(doc(db, 'users', user?.uid!), { points: increment(15) }).catch(() => {});
+      toast({ 
+        title: "Expert Verification Added!", 
+        description: "This answer is now marked as Trusted by an Educator (+15 pts awarded)." 
+      });
     }).catch(async () => {
       errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: `answers/${answer.id}`,
@@ -216,17 +223,23 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
     <div className="space-y-6">
       <div className="space-y-4">
         {answers?.map((answer) => (
-          <Card key={answer.id} className={`border-none shadow-sm relative overflow-hidden transition-all ${answer.isBestAnswer ? 'ring-2 ring-green-500 bg-green-50/30' : answer.isOfficial || answer.isTrusted ? 'ring-2 ring-primary/20 bg-primary/5' : 'bg-white'}`}>
+          <Card key={answer.id} className={`border-none shadow-sm relative overflow-hidden transition-all ${answer.isBestAnswer ? 'ring-2 ring-green-500 bg-green-50/30' : answer.isOfficial ? 'ring-2 ring-primary bg-primary/5' : answer.isTrusted ? 'ring-2 ring-primary/20 bg-primary/5' : 'bg-white'}`}>
             {answer.isBestAnswer && (
               <div className="absolute top-0 right-0 bg-green-500 text-white px-4 py-1.5 rounded-bl-2xl text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-lg">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 Best Answer
               </div>
             )}
-            {(answer.isOfficial || answer.isTrusted) && !answer.isBestAnswer && (
+            {answer.isOfficial && (
               <div className="absolute top-0 right-0 bg-primary text-white px-4 py-1.5 rounded-bl-2xl text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                {answer.isOfficial ? "Official Solution" : "Verified Solution"}
+                Official Solution
+              </div>
+            )}
+            {answer.isTrusted && !answer.isOfficial && !answer.isBestAnswer && (
+              <div className="absolute top-0 right-0 bg-accent text-white px-4 py-1.5 rounded-bl-2xl text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5">
+                <Award className="h-3.5 w-3.5" />
+                Educator Trusted
               </div>
             )}
             
@@ -253,7 +266,7 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
                         <div className="flex items-center gap-2">
                           <p className="text-sm font-bold leading-none">{answer.author?.name || 'Anonymous Solver'}</p>
                           {answer.author?.role === 'teacher' && (
-                            <Badge className="bg-primary/10 text-primary text-[8px] h-4 border-none font-bold tracking-widest px-1.5">
+                            <Badge className="bg-primary text-white text-[8px] h-4 border-none font-bold tracking-widest px-1.5">
                               VERIFIED TEACHER
                             </Badge>
                           )}
@@ -276,7 +289,7 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
                           variant="outline" 
                           size="sm" 
                           onClick={() => handleVerify(answer)}
-                          className="rounded-full text-[10px] font-bold h-8 border-primary/50 text-primary hover:bg-primary hover:text-white transition-all"
+                          className="rounded-full text-[10px] font-bold h-8 border-primary/50 text-primary hover:bg-primary hover:text-white transition-all shadow-sm"
                         >
                           <UserCheck className="h-3.5 w-3.5 mr-1.5" />
                           Verify Accuracy
