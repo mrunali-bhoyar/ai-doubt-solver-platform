@@ -1,6 +1,7 @@
+
 "use client";
 
-import { Search, Bell, PlusCircle, BrainCircuit, LogOut, User as UserIcon } from "lucide-react";
+import { Search, Bell, PlusCircle, BrainCircuit, LogOut, User as UserIcon, Check } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -20,22 +21,26 @@ import {
 import Link from "next/link";
 import { useUser, useFirestore, useCollection, useAuth } from "@/firebase";
 import { useMemoFirebase } from "@/firebase/provider";
-import { collection, query, where, orderBy, limit } from "firebase/firestore";
+import { collection, query, orderBy, limit, writeBatch, doc, updateDoc } from "firebase/firestore";
 import { signOut } from "firebase/auth";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError } from "@/firebase/errors";
 
 export function Navbar() {
   const { user } = useUser();
   const db = useFirestore();
   const auth = useAuth();
   const router = useRouter();
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
 
   const notificationsQuery = useMemoFirebase(() => {
     if (!user) return null;
     return query(
       collection(db, 'users', user.uid, 'notifications'),
       orderBy('createdAt', 'desc'),
-      limit(5)
+      limit(10)
     );
   }, [db, user]);
 
@@ -44,6 +49,40 @@ export function Navbar() {
   const handleLogout = async () => {
     await signOut(auth);
     router.push('/login');
+  };
+
+  const markAllAsRead = async () => {
+    if (!user || !notifications) return;
+    const unread = notifications.filter(n => !n.isRead);
+    if (unread.length === 0) return;
+
+    // Use a batch update for efficiency
+    const batch = writeBatch(db);
+    unread.forEach(n => {
+      const nRef = doc(db, 'users', user.uid, 'notifications', n.id);
+      batch.update(nRef, { isRead: true });
+    });
+
+    batch.commit().catch(async (e) => {
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
+        path: `users/${user.uid}/notifications`,
+        operation: 'update',
+        requestResourceData: { isRead: true }
+      }));
+    });
+  };
+
+  const handleNotificationClick = (n: any) => {
+    // Mark specific as read
+    if (!n.isRead && user) {
+      const nRef = doc(db, 'users', user.uid, 'notifications', n.id);
+      updateDoc(nRef, { isRead: true }).catch(() => {});
+    }
+    
+    if (n.sourceEntityId) {
+      router.push(`/questions/${n.sourceEntityId}`);
+      setIsNotificationsOpen(false);
+    }
   };
 
   return (
@@ -71,7 +110,10 @@ export function Navbar() {
         <div className="flex items-center gap-4">
           {user ? (
             <>
-              <Popover>
+              <Popover open={isNotificationsOpen} onOpenChange={(open) => {
+                setIsNotificationsOpen(open);
+                if (open) markAllAsRead();
+              }}>
                 <PopoverTrigger asChild>
                   <Button variant="ghost" size="icon" className="relative h-11 w-11 rounded-xl bg-secondary/50 hover:bg-secondary">
                     <Bell className="h-5 w-5" />
@@ -81,15 +123,25 @@ export function Navbar() {
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-80 p-0 rounded-2xl overflow-hidden" align="end">
-                  <div className="bg-primary p-4">
+                  <div className="bg-primary p-4 flex items-center justify-between">
                     <h4 className="text-sm font-bold text-white">Notifications</h4>
+                    {notifications && notifications.some(n => !n.isRead) && (
+                      <Button variant="ghost" size="sm" className="h-6 text-[10px] text-white/80 hover:text-white" onClick={markAllAsRead}>
+                        Mark all as read
+                      </Button>
+                    )}
                   </div>
                   <div className="divide-y max-h-80 overflow-y-auto">
                     {notifications && notifications.length > 0 ? (
                       notifications.map(n => (
-                        <div key={n.id} className="p-4 hover:bg-secondary/30 transition-colors cursor-pointer">
-                          <p className="text-sm font-medium">{n.message}</p>
-                          <span className="text-[10px] text-muted-foreground font-bold">
+                        <div 
+                          key={n.id} 
+                          onClick={() => handleNotificationClick(n)}
+                          className={`p-4 hover:bg-secondary/30 transition-colors cursor-pointer relative ${!n.isRead ? 'bg-primary/5' : ''}`}
+                        >
+                          {!n.isRead && <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary" />}
+                          <p className="text-sm font-medium leading-snug mb-1">{n.message}</p>
+                          <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-tight">
                             {n.createdAt?.toDate?.() ? n.createdAt.toDate().toLocaleTimeString() : 'Recently'}
                           </span>
                         </div>
@@ -101,7 +153,7 @@ export function Navbar() {
                     )}
                   </div>
                   <div className="p-2 border-t text-center">
-                    <Button variant="ghost" size="sm" className="text-[11px] font-bold text-primary w-full">View All Notifications</Button>
+                    <Button variant="ghost" size="sm" className="text-[11px] font-bold text-primary w-full">View All Activity</Button>
                   </div>
                 </PopoverContent>
               </Popover>

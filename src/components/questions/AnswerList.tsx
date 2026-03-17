@@ -1,3 +1,4 @@
+
 "use client";
 
 import { 
@@ -15,6 +16,8 @@ import { useFirestore, useUser, useCollection, useMemoFirebase } from "@/firebas
 import { collection, query, where, orderBy, addDoc, serverTimestamp, doc, updateDoc, increment, setDoc } from "firebase/firestore";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError } from "@/firebase/errors";
 
 interface AnswerListProps {
   questionId: string;
@@ -46,56 +49,70 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
     if (!newAnswer.trim()) return;
 
     setIsSubmitting(true);
-    try {
-      const answerData = {
-        questionId,
-        userId: user.uid,
-        questionOwnerId,
-        content: newAnswer,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-        upvoteCount: 0,
-        downvoteCount: 0,
-        isBestAnswer: false,
-        isAIGenerated: false,
-        author: {
-          name: user.displayName,
-          avatar: user.photoURL,
-        }
-      };
-
-      await addDoc(collection(db, 'answers'), answerData);
-
-      // Update user points (+5 for answering)
-      await updateDoc(doc(db, 'users', user.uid), {
-        points: increment(5)
-      });
-
-      // Update question answer count
-      await updateDoc(doc(db, 'questions', questionId), {
-        answerCount: increment(1)
-      });
-
-      // Notify question owner
-      if (user.uid !== questionOwnerId) {
-        await addDoc(collection(db, 'users', questionOwnerId, 'notifications'), {
-          userId: questionOwnerId,
-          type: 'answerPosted',
-          sourceEntityId: questionId,
-          sourceEntityType: 'Question',
-          message: `${user.displayName} answered your question.`,
-          isRead: false,
-          createdAt: serverTimestamp()
-        });
+    const answerData = {
+      questionId,
+      userId: user.uid,
+      questionOwnerId,
+      content: newAnswer,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      upvoteCount: 0,
+      downvoteCount: 0,
+      isBestAnswer: false,
+      isAIGenerated: false,
+      author: {
+        name: user.displayName,
+        avatar: user.photoURL,
       }
+    };
 
-      setNewAnswer("");
-      toast({ title: "Answer Posted!", description: "You earned +5 points!" });
-    } catch (error: any) {
-      toast({ variant: "destructive", title: "Error", description: error.message });
-    } finally {
-      setIsSubmitting(false);
-    }
+    addDoc(collection(db, 'answers'), answerData)
+      .then(async () => {
+        // Update user points (+5 for answering)
+        updateDoc(doc(db, 'users', user.uid), {
+          points: increment(5)
+        }).catch(() => {});
+
+        // Update question answer count
+        updateDoc(doc(db, 'questions', questionId), {
+          answerCount: increment(1)
+        }).catch(() => {});
+
+        // Notify question owner
+        if (user.uid !== questionOwnerId) {
+          const notificationData = {
+            userId: questionOwnerId,
+            type: 'answerPosted',
+            sourceEntityId: questionId,
+            sourceEntityType: 'Question',
+            message: `${user.displayName} answered your question.`,
+            isRead: false,
+            createdAt: serverTimestamp()
+          };
+          addDoc(collection(db, 'users', questionOwnerId, 'notifications'), notificationData)
+            .catch(async () => {
+              errorEmitter.emit('permission-error', new FirestorePermissionError({
+                path: `users/${questionOwnerId}/notifications`,
+                operation: 'create',
+                requestResourceData: notificationData
+              }));
+            });
+        }
+
+        setNewAnswer("");
+        toast({ title: "Answer Posted!", description: "You earned +5 points!" });
+      })
+      .catch(async (e) => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: 'answers',
+          operation: 'create',
+          requestResourceData: answerData
+        }));
+        toast({ variant: "destructive", title: "Error", description: e.message });
+      })
+      .finally(() => {
+        setIsSubmitting(false);
+      });
   };
 
   const handleVote = async (answerId: string, type: 'upvote' | 'downvote') => {
@@ -106,68 +123,73 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
 
     const voteId = `${user.uid}_${answerId}_Answer`;
     const voteRef = doc(db, 'votes', voteId);
+    const voteData = {
+      userId: user.uid,
+      entityId: answerId,
+      entityType: 'Answer',
+      voteType: type,
+      createdAt: serverTimestamp()
+    };
 
-    try {
-      // Use setDoc to enforce uniqueness based on composite ID
-      await setDoc(voteRef, {
-        userId: user.uid,
-        entityId: answerId,
-        entityType: 'Answer',
-        voteType: type,
-        createdAt: serverTimestamp()
+    setDoc(voteRef, voteData)
+      .then(() => {
+        updateDoc(doc(db, 'answers', answerId), {
+          [type === 'upvote' ? 'upvoteCount' : 'downvoteCount']: increment(1)
+        }).catch(() => {});
+        toast({ title: "Vote Recorded!", description: `Successfully added your ${type}.` });
+      })
+      .catch(async (e) => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: `votes/${voteId}`,
+          operation: 'write',
+          requestResourceData: voteData
+        }));
+        toast({ 
+          variant: "destructive", 
+          title: "Already Voted", 
+          description: "You've already cast a vote on this answer." 
+        });
       });
-
-      await updateDoc(doc(db, 'answers', answerId), {
-        [type === 'upvote' ? 'upvoteCount' : 'downvoteCount']: increment(1)
-      });
-
-      toast({ title: "Vote Recorded!", description: `Successfully added your ${type}.` });
-    } catch (e: any) {
-      toast({ 
-        variant: "destructive", 
-        title: "Already Voted", 
-        description: "You've already cast a vote on this answer." 
-      });
-    }
   };
 
   const markBestAnswer = async (answer: any) => {
     if (user?.uid !== questionOwnerId) return;
     
-    try {
-      // 1. Mark this answer as best
-      await updateDoc(doc(db, 'answers', answer.id), {
-        isBestAnswer: true
-      });
+    updateDoc(doc(db, 'answers', answer.id), {
+      isBestAnswer: true
+    }).catch(() => {});
+    
+    updateDoc(doc(db, 'questions', questionId), {
+      isSolved: true,
+      bestAnswerId: answer.id
+    }).catch(() => {});
+
+    if (answer.userId !== 'ai-agent') {
+      updateDoc(doc(db, 'users', answer.userId), {
+        points: increment(15)
+      }).catch(() => {});
+
+      const notificationData = {
+        userId: answer.userId,
+        type: 'bestAnswerMarked',
+        sourceEntityId: questionId,
+        sourceEntityType: 'Question',
+        message: `Your answer was marked as the Best Answer! You earned +15 points!`,
+        isRead: false,
+        createdAt: serverTimestamp()
+      };
       
-      // 2. Update question to store best answer ID and mark as solved
-      await updateDoc(doc(db, 'questions', questionId), {
-        isSolved: true,
-        bestAnswerId: answer.id
-      });
-
-      // 3. Award extra points to the answerer (+15 for Best Answer)
-      if (answer.userId !== 'ai-agent') {
-        await updateDoc(doc(db, 'users', answer.userId), {
-          points: increment(15)
+      addDoc(collection(db, 'users', answer.userId, 'notifications'), notificationData)
+        .catch(async () => {
+          errorEmitter.emit('permission-error', new FirestorePermissionError({
+            path: `users/${answer.userId}/notifications`,
+            operation: 'create',
+            requestResourceData: notificationData
+          }));
         });
-
-        // 4. Notify answerer
-        await addDoc(collection(db, 'users', answer.userId, 'notifications'), {
-          userId: answer.userId,
-          type: 'bestAnswerMarked',
-          sourceEntityId: questionId,
-          sourceEntityType: 'Question',
-          message: `Your answer was marked as the Best Answer! You earned +15 points!`,
-          isRead: false,
-          createdAt: serverTimestamp()
-        });
-      }
-
-      toast({ title: "Best Answer Selected!", description: "The community appreciates your help." });
-    } catch (error: any) {
-      toast({ variant: "destructive", title: "Error", description: error.message });
     }
+
+    toast({ title: "Best Answer Selected!", description: "The community appreciates your help." });
   };
 
   if (isLoading) return <div className="flex justify-center p-8"><Loader2 className="animate-spin text-primary h-8 w-8" /></div>;

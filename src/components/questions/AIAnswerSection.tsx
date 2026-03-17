@@ -9,8 +9,10 @@ import { instantAIAnswerGeneration } from "@/ai/flows/instant-ai-answer-generati
 import { explainLikeIm5 } from "@/ai/flows/ai-explain-like-im-5-mode";
 import { aiAnswerSummarization } from "@/ai/flows/ai-answer-summarization.ts";
 import { useToast } from "@/hooks/use-toast";
-import { useFirestore } from "@/firebase";
+import { useFirestore, useUser } from "@/firebase";
 import { collection, addDoc, serverTimestamp, query, where, getDocs, doc, updateDoc, increment } from "firebase/firestore";
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError } from "@/firebase/errors";
 
 interface AIAnswerSectionProps {
   questionId: string;
@@ -20,6 +22,7 @@ interface AIAnswerSectionProps {
 }
 
 export function AIAnswerSection({ questionId, questionText, questionOwnerId, subject }: AIAnswerSectionProps) {
+  const { user } = useUser();
   const [aiAnswer, setAiAnswer] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [mode, setMode] = useState<"standard" | "eli5" | "summary">("standard");
@@ -35,8 +38,11 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
       );
       const querySnapshot = await getDocs(q);
       if (!querySnapshot.empty) {
-        // Sort by newest if multiple exist
-        const latest = querySnapshot.docs.sort((a, b) => b.data().createdAt?.seconds - a.data().createdAt?.seconds)[0];
+        const latest = querySnapshot.docs.sort((a, b) => {
+          const aTime = a.data().createdAt?.seconds || 0;
+          const bTime = b.data().createdAt?.seconds || 0;
+          return bTime - aTime;
+        })[0];
         setAiAnswer(latest.data().content);
       }
     };
@@ -44,36 +50,63 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
   }, [db, questionId]);
 
   const saveAIAnswer = async (content: string) => {
-    try {
-      const answerRef = collection(db, 'answers');
-      await addDoc(answerRef, {
-        questionId,
-        userId: 'ai-agent',
-        questionOwnerId,
-        content,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-        upvoteCount: 0,
-        downvoteCount: 0,
-        isBestAnswer: false,
-        isAIGenerated: true,
-        aiPromptUsed: questionText,
-        author: {
-          name: "SmartDoubt AI",
-          avatar: "https://picsum.photos/seed/ai/100/100"
-        }
-      });
+    const answerData = {
+      questionId,
+      userId: 'ai-agent',
+      questionOwnerId,
+      content,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      upvoteCount: 0,
+      downvoteCount: 0,
+      isBestAnswer: false,
+      isAIGenerated: true,
+      aiPromptUsed: questionText,
+      author: {
+        name: "SmartDoubt AI",
+        avatar: "https://picsum.photos/seed/ai/100/100"
+      }
+    };
 
-      // Update question answer count
-      await updateDoc(doc(db, 'questions', questionId), {
-        answerCount: increment(1)
+    addDoc(collection(db, 'answers'), answerData)
+      .then(() => {
+        updateDoc(doc(db, 'questions', questionId), {
+          answerCount: increment(1)
+        }).catch(() => {});
+
+        // Notify question owner of AI result
+        const notificationData = {
+          userId: questionOwnerId,
+          type: 'aiAnswerGenerated',
+          sourceEntityId: questionId,
+          sourceEntityType: 'Question',
+          message: `SmartDoubt AI has generated a verified solution for your doubt.`,
+          isRead: false,
+          createdAt: serverTimestamp()
+        };
+        addDoc(collection(db, 'users', questionOwnerId, 'notifications'), notificationData)
+          .catch(async () => {
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+              path: `users/${questionOwnerId}/notifications`,
+              operation: 'create',
+              requestResourceData: notificationData
+            }));
+          });
+      })
+      .catch(async (e) => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: 'answers',
+          operation: 'create',
+          requestResourceData: answerData
+        }));
       });
-    } catch (e) {
-      console.error("Failed to save AI answer:", e);
-    }
   };
 
   const handleGenerate = async () => {
+    if (!user) {
+      toast({ title: "Authentication Required", description: "Sign in to use AI features." });
+      return;
+    }
     setGenerating(true);
     try {
       const result = await instantAIAnswerGeneration({
