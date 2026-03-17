@@ -97,18 +97,18 @@ service cloud.firestore {
       }
     }
 
-    // AI Study Buddy Rules
+    // AI Study Buddy Rules - Refined for filtered queries and owner privacy
     match /ai_chats/{chatId} {
-      // Allow users to list their own chats (query must filter by userId)
-      allow list: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
-      // Allow individual doc access for owners
-      allow get, update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
-      // Allow creation of new sessions
+      // Allow read if the user is the owner. resource == null allows initial query verification.
+      allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
+      // Allow creation of new sessions assigned to the current user
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      // Allow update/delete for owners
+      allow update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
 
       match /messages/{messageId} {
-        // Messages are accessible to the session participants
-        allow read, write: if isSignedIn();
+        // Messages are accessible to the session participants (the owner)
+        allow read, write: if isSignedIn() && get(/databases/$(database)/documents/ai_chats/$(chatId)).data.userId == request.auth.uid;
       }
     }
 

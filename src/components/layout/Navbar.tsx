@@ -1,6 +1,7 @@
+
 "use client";
 
-import { Search, Bell, PlusCircle, BrainCircuit, LogOut, User as UserIcon, Menu, GraduationCap } from "lucide-react";
+import { Search, Bell, PlusCircle, BrainCircuit, LogOut, User as UserIcon, Menu, GraduationCap, ShieldCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -208,7 +209,7 @@ export function Navbar() {
                     </Avatar>
                     {profileData?.role === 'teacher' && (
                       <div className="absolute -top-1 -right-1 bg-primary text-white p-1 rounded-full shadow-lg">
-                        <Transfer className="h-3 w-3" />
+                        <ShieldCheck className="h-3 w-3" />
                       </div>
                     )}
                   </Button>

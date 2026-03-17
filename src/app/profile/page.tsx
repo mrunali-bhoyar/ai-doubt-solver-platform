@@ -82,12 +82,12 @@ export default function ProfilePage() {
         } catch (error) {
           console.error("Failed to fetch learning insights", error);
         } finally {
-          setLearningInsights(false);
+          setLoadingInsights(false);
         }
       }
     };
     fetchInsights();
-  }, [stats]);
+  }, [stats, learningInsights, loadingInsights]);
 
   const totalUpvotes = useMemo(() => {
     const qVotes = myQuestions?.reduce((acc, q) => acc + (q.upvoteCount || 0), 0) || 0;
