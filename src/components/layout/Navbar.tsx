@@ -34,6 +34,7 @@ export function Navbar() {
   const auth = useAuth();
   const router = useRouter();
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const notificationsQuery = useMemoFirebase(() => {
     if (!user) return null;
@@ -51,12 +52,18 @@ export function Navbar() {
     router.push('/login');
   };
 
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (searchQuery.trim()) {
+      router.push(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
+    }
+  };
+
   const markAllAsRead = async () => {
     if (!user || !notifications) return;
     const unread = notifications.filter(n => !n.isRead);
     if (unread.length === 0) return;
 
-    // Use a batch update for efficiency
     const batch = writeBatch(db);
     unread.forEach(n => {
       const nRef = doc(db, 'users', user.uid, 'notifications', n.id);
@@ -73,7 +80,6 @@ export function Navbar() {
   };
 
   const handleNotificationClick = (n: any) => {
-    // Mark specific as read
     if (!n.isRead && user) {
       const nRef = doc(db, 'users', user.uid, 'notifications', n.id);
       updateDoc(nRef, { isRead: true }).catch(() => {});
@@ -99,13 +105,15 @@ export function Navbar() {
           </Link>
         </div>
 
-        <div className="flex-1 max-w-2xl relative group hidden sm:block">
+        <form onSubmit={handleSearch} className="flex-1 max-w-2xl relative group hidden sm:block">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
           <Input 
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search for questions, topics, or subjects..." 
             className="w-full pl-12 bg-white/50 border-border/50 focus:bg-white focus:ring-4 focus:ring-primary/10 transition-all rounded-2xl h-12 text-sm font-medium"
           />
-        </div>
+        </form>
 
         <div className="flex items-center gap-4">
           {user ? (

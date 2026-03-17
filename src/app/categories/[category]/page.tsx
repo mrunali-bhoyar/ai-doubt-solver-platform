@@ -1,31 +1,31 @@
+
+"use client";
+
 import { Navbar } from "@/components/layout/Navbar";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { QuestionCard } from "@/components/questions/QuestionCard";
 import { TrendingQuestions } from "@/components/questions/TrendingQuestions";
-import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { Badge } from "@/components/ui/badge";
+import { useFirestore, useCollection, useMemoFirebase } from "@/firebase";
+import { collection, query, where, orderBy } from "firebase/firestore";
+import { useParams } from "next/navigation";
+import { Loader2, SearchX } from "lucide-react";
 
-export default function CategoryPage({ params }: { params: { category: string } }) {
-  const categoryName = params.category.charAt(0).toUpperCase() + params.category.slice(1);
-  
-  const DUMMY_CATEGORY_QUESTIONS = [
-    {
-      id: "cat_1",
-      title: `Top Doubt in ${categoryName}`,
-      description: `This is a featured question specifically for the ${categoryName} community...`,
-      category: categoryName,
-      tags: ["#featured", `#${params.category}`],
-      author: {
-        name: "Community Mod",
-        avatar: PlaceHolderImages.find(img => img.id === 'user1')?.imageUrl,
-        points: 5000
-      },
-      votes: 89,
-      answersCount: 12,
-      timestamp: "1 day ago",
-      isSolved: true
-    }
-  ];
+export default function CategoryPage() {
+  const params = useParams();
+  const categoryId = params.category as string;
+  const categoryName = categoryId.charAt(0).toUpperCase() + categoryId.slice(1);
+  const db = useFirestore();
+
+  const categoryQuery = useMemoFirebase(() => {
+    return query(
+      collection(db, 'questions'),
+      where('categoryId', '==', categoryId),
+      orderBy('createdAt', 'desc')
+    );
+  }, [db, categoryId]);
+
+  const { data: questions, isLoading } = useCollection(categoryQuery);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -38,13 +38,24 @@ export default function CategoryPage({ params }: { params: { category: string } 
           <div className="flex items-center justify-between">
             <h1 className="text-3xl font-headline font-bold flex items-center gap-3">
               {categoryName}
-              <Badge variant="outline" className="rounded-full text-primary border-primary">Explore</Badge>
+              <Badge variant="outline" className="rounded-full text-primary border-primary">Category</Badge>
             </h1>
           </div>
+
           <div className="space-y-4">
-            {DUMMY_CATEGORY_QUESTIONS.map(q => (
-              <QuestionCard key={q.id} question={q} />
-            ))}
+            {isLoading ? (
+              <div className="flex justify-center py-20">
+                <Loader2 className="h-10 w-10 animate-spin text-primary" />
+              </div>
+            ) : questions && questions.length > 0 ? (
+              questions.map(q => <QuestionCard key={q.id} question={q} />)
+            ) : (
+              <div className="text-center py-20 bg-white rounded-[2rem] border-2 border-dashed">
+                <SearchX className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                <h3 className="text-xl font-headline font-bold">No questions found</h3>
+                <p className="text-muted-foreground">Be the first to ask a doubt in {categoryName}!</p>
+              </div>
+            )}
           </div>
         </main>
         <aside className="hidden lg:block lg:col-span-3">
