@@ -6,12 +6,11 @@ import {
   Clock, 
   Share2, 
   Bookmark,
-  Award,
-  AlertCircle,
   Loader2,
   MoreVertical,
   Pencil,
-  Trash2
+  Trash2,
+  AlertCircle
 } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -30,6 +29,8 @@ import { EditQuestionDialog } from "./EditQuestionDialog";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError } from "@/firebase/errors";
 
 export function QuestionDetail({ id }: { id: string }) {
   const db = useFirestore();
@@ -50,24 +51,37 @@ export function QuestionDetail({ id }: { id: string }) {
 
     const voteId = `${user.uid}_${id}_Question`;
     const voteRef = doc(db, 'votes', voteId);
+    const voteData = {
+      userId: user.uid,
+      entityId: id,
+      entityType: 'Question',
+      voteType: type,
+      createdAt: serverTimestamp()
+    };
 
-    try {
-      await setDoc(voteRef, {
-        userId: user.uid,
-        entityId: id,
-        entityType: 'Question',
-        voteType: type,
-        createdAt: serverTimestamp()
+    setDoc(voteRef, voteData)
+      .then(() => {
+        updateDoc(questionRef, {
+          [type === 'upvote' ? 'upvoteCount' : 'downvoteCount']: increment(1)
+        }).catch(() => {});
+
+        // Award +10 points to author for receiving an upvote
+        if (type === 'upvote' && question && question.userId !== user.uid) {
+          updateDoc(doc(db, 'users', question.userId), {
+            points: increment(10)
+          }).catch(() => {});
+        }
+
+        toast({ title: "Vote Recorded!", description: `Successfully added your ${type}.` });
+      })
+      .catch(async (e: any) => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: `votes/${voteId}`,
+          operation: 'write',
+          requestResourceData: voteData
+        }));
+        toast({ variant: "destructive", title: "Already Voted", description: "You can only vote once per question." });
       });
-
-      await updateDoc(questionRef, {
-        [type === 'upvote' ? 'upvoteCount' : 'downvoteCount']: increment(1)
-      });
-
-      toast({ title: "Vote Recorded!", description: `Successfully added your ${type}.` });
-    } catch (e: any) {
-      toast({ variant: "destructive", title: "Already Voted", description: "You can only vote once per question." });
-    }
   };
 
   const handleDelete = async () => {

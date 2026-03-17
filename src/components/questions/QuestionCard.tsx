@@ -6,8 +6,6 @@ import {
   MessageSquare, 
   Clock, 
   CheckCircle2, 
-  Share2, 
-  Bookmark,
   Sparkles,
   Award
 } from "lucide-react";
@@ -19,6 +17,8 @@ import Link from "next/link";
 import { useFirestore, useUser } from "@/firebase";
 import { doc, updateDoc, increment, setDoc, serverTimestamp } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError } from "@/firebase/errors";
 
 export function QuestionCard({ question }: { question: any }) {
   const db = useFirestore();
@@ -34,24 +34,37 @@ export function QuestionCard({ question }: { question: any }) {
 
     const voteId = `${user.uid}_${question.id}_Question`;
     const voteRef = doc(db, 'votes', voteId);
+    const voteData = {
+      userId: user.uid,
+      entityId: question.id,
+      entityType: 'Question',
+      voteType: type,
+      createdAt: serverTimestamp()
+    };
 
-    try {
-      await setDoc(voteRef, {
-        userId: user.uid,
-        entityId: question.id,
-        entityType: 'Question',
-        voteType: type,
-        createdAt: serverTimestamp()
+    setDoc(voteRef, voteData)
+      .then(() => {
+        updateDoc(doc(db, 'questions', question.id), {
+          [type === 'upvote' ? 'upvoteCount' : 'downvoteCount']: increment(1)
+        }).catch(() => {});
+
+        // Award +10 points to author for receiving an upvote
+        if (type === 'upvote' && question.userId !== user.uid) {
+          updateDoc(doc(db, 'users', question.userId), {
+            points: increment(10)
+          }).catch(() => {});
+        }
+
+        toast({ title: "Vote Recorded!", description: `Added ${type}.` });
+      })
+      .catch(async (err) => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: `votes/${voteId}`,
+          operation: 'write',
+          requestResourceData: voteData
+        }));
+        toast({ variant: "destructive", title: "Error", description: "You've already voted on this." });
       });
-
-      await updateDoc(doc(db, 'questions', question.id), {
-        [type === 'upvote' ? 'upvoteCount' : 'downvoteCount']: increment(1)
-      });
-
-      toast({ title: "Vote Recorded!", description: `Added ${type}.` });
-    } catch (err) {
-      toast({ variant: "destructive", title: "Error", description: "You've already voted on this." });
-    }
   };
 
   return (

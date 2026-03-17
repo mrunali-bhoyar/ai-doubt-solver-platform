@@ -1,11 +1,14 @@
+"use client";
+
 import { Navbar } from "@/components/layout/Navbar";
 import { Sidebar } from "@/components/layout/Sidebar";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { PlaceHolderImages } from "@/lib/placeholder-images";
+import { useFirestore, useUser, useCollection, useDoc, useMemoFirebase } from "@/firebase";
+import { collection, query, where, doc } from "firebase/firestore";
 import { 
   Settings, 
   MapPin, 
@@ -17,17 +20,58 @@ import {
   CheckCircle2, 
   BrainCircuit,
   MessageSquare,
-  ThumbsUp
+  ThumbsUp,
+  Loader2
 } from "lucide-react";
 
 export default function ProfilePage() {
-  const userImage = PlaceHolderImages.find(i => i.id === 'user1')?.imageUrl;
+  const { user, isUserLoading } = useUser();
+  const db = useFirestore();
+
+  const userDocRef = useMemoFirebase(() => user ? doc(db, 'users', user.uid) : null, [db, user]);
+  const { data: profileData, isLoading: isProfileLoading } = useDoc(userDocRef);
+
+  const questionsQuery = useMemoFirebase(() => {
+    if (!user) return null;
+    return query(collection(db, 'questions'), where('userId', '==', user.uid));
+  }, [db, user]);
+
+  const answersQuery = useMemoFirebase(() => {
+    if (!user) return null;
+    return query(collection(db, 'answers'), where('userId', '==', user.uid));
+  }, [db, user]);
+
+  const { data: myQuestions } = useCollection(questionsQuery);
+  const { data: myAnswers } = useCollection(answersQuery);
+
+  if (isUserLoading || isProfileLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!user || !profileData) {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <Navbar />
+        <div className="flex-1 flex items-center justify-center p-8">
+          <Card className="p-8 text-center space-y-4">
+            <h2 className="text-2xl font-bold">Access Denied</h2>
+            <p className="text-muted-foreground">Please sign in to view your profile.</p>
+            <Button asChild><a href="/login">Sign In</a></Button>
+          </Card>
+        </div>
+      </div>
+    );
+  }
 
   const userStats = [
-    { label: "Questions Asked", value: "24", icon: MessageSquare },
-    { label: "Answers Given", value: "86", icon: CheckCircle2 },
-    { label: "Upvotes Received", value: "1.2k", icon: ThumbsUp },
-    { label: "Best Answers", value: "12", icon: Award },
+    { label: "Questions Asked", value: myQuestions?.length || 0, icon: MessageSquare },
+    { label: "Answers Given", value: myAnswers?.length || 0, icon: CheckCircle2 },
+    { label: "Upvotes Received", value: "N/A", icon: ThumbsUp }, // Could be derived from answers/questions
+    { label: "Current Points", value: profileData.points || 0, icon: Award },
   ];
 
   const badges = [
@@ -36,6 +80,11 @@ export default function ProfilePage() {
     { name: "Consistent Helper", icon: Star, color: "text-purple-500", bg: "bg-purple-50" },
     { name: "Verified Solver", icon: CheckCircle2, color: "text-green-500", bg: "bg-green-50" },
   ];
+
+  const points = profileData.points || 0;
+  const level = points > 1000 ? 5 : points > 500 ? 4 : points > 200 ? 3 : points > 50 ? 2 : 1;
+  const nextLevelPoints = level === 1 ? 50 : level === 2 ? 200 : level === 3 ? 500 : level === 4 ? 1000 : points;
+  const progress = Math.min((points / nextLevelPoints) * 100, 100);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -55,15 +104,14 @@ export default function ProfilePage() {
               <div className="flex flex-col md:flex-row gap-6 items-end justify-between">
                 <div className="flex flex-col md:flex-row gap-6 items-end">
                   <Avatar className="h-24 w-24 border-4 border-white shadow-xl">
-                    <AvatarImage src={userImage} />
-                    <AvatarFallback>AD</AvatarFallback>
+                    <AvatarImage src={profileData.photoURL || ''} />
+                    <AvatarFallback>{profileData.name?.[0]}</AvatarFallback>
                   </Avatar>
                   <div className="pb-2 space-y-1">
-                    <h1 className="text-3xl font-headline font-bold">Alex Dev</h1>
+                    <h1 className="text-3xl font-headline font-bold">{profileData.name}</h1>
                     <div className="flex flex-wrap gap-4 text-xs font-medium text-muted-foreground">
-                      <span className="flex items-center gap-1.5"><Mail className="h-3.5 w-3.5" /> alex.dev@example.com</span>
-                      <span className="flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5" /> San Francisco, CA</span>
-                      <span className="flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5" /> Joined March 2024</span>
+                      <span className="flex items-center gap-1.5"><Mail className="h-3.5 w-3.5" /> {profileData.email}</span>
+                      <span className="flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5" /> Joined {profileData.createdAt?.toDate ? profileData.createdAt.toDate().toLocaleDateString() : 'Recently'}</span>
                     </div>
                   </div>
                 </div>
@@ -92,18 +140,20 @@ export default function ProfilePage() {
                   <div className="bg-white border rounded-2xl p-6 space-y-6">
                     <div className="space-y-2">
                       <div className="flex items-center justify-between text-sm font-bold">
-                        <span>Current Points: 1,240</span>
-                        <span className="text-primary">Level 4 Expert</span>
+                        <span>Current Points: {points}</span>
+                        <span className="text-primary">Level {level} {level >= 4 ? 'Expert' : 'Learner'}</span>
                       </div>
-                      <Progress value={75} className="h-3 rounded-full" />
-                      <p className="text-xs text-muted-foreground text-center">
-                        Earn 260 more points to reach <strong>Elite Solver</strong> status.
-                      </p>
+                      <Progress value={progress} className="h-3 rounded-full" />
+                      {level < 5 && (
+                        <p className="text-xs text-muted-foreground text-center">
+                          Earn {nextLevelPoints - points} more points to reach <strong>Level {level + 1}</strong> status.
+                        </p>
+                      )}
                     </div>
                     <div className="pt-4 border-t space-y-4">
-                       <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Recent Badges Earned</h4>
+                       <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Badges Earned</h4>
                        <div className="grid grid-cols-2 gap-3">
-                         {badges.map((badge) => (
+                         {badges.slice(0, level).map((badge) => (
                            <div key={badge.name} className={`${badge.bg} p-3 rounded-xl flex items-center gap-3 border border-transparent hover:border-border transition-colors group cursor-default`}>
                              <div className={`p-2 bg-white rounded-lg shadow-sm group-hover:scale-110 transition-transform`}>
                                <badge.icon className={`h-4 w-4 ${badge.color}`} />
@@ -120,15 +170,15 @@ export default function ProfilePage() {
                   <h3 className="text-xl font-headline font-bold">About Me</h3>
                   <div className="bg-white border rounded-2xl p-6 h-full">
                     <p className="text-sm text-muted-foreground leading-relaxed">
-                      Passionate computer science student with a focus on algorithms and backend development. I love helping others solve complex doubts because it helps me learn faster too! 
+                      Contributing to the community by solving doubts and sharing knowledge. Every doubt solved is a step closer to mastery!
                     </p>
                     <div className="mt-8 space-y-4">
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Expertise Areas</h4>
-                      <div className="flex flex-wrap gap-2">
-                        {["Java", "Algorithms", "Mathematics", "React", "Cloud"].map(tag => (
-                          <Badge key={tag} variant="secondary" className="bg-primary/5 text-primary border-none rounded-lg px-3 py-1 text-xs">
-                            {tag}
-                          </Badge>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Recent Activity</h4>
+                      <div className="space-y-2">
+                        {myQuestions?.slice(0, 3).map(q => (
+                          <div key={q.id} className="text-xs p-2 bg-secondary/10 rounded-lg line-clamp-1 border border-transparent hover:border-border transition-colors">
+                            Asked: {q.title}
+                          </div>
                         ))}
                       </div>
                     </div>

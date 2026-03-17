@@ -1,4 +1,3 @@
-
 "use client";
 
 import { 
@@ -115,17 +114,17 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
       });
   };
 
-  const handleVote = async (answerId: string, type: 'upvote' | 'downvote') => {
+  const handleVote = async (answer: any, type: 'upvote' | 'downvote') => {
     if (!user) {
       toast({ title: "Auth Required", description: "Sign in to vote." });
       return;
     }
 
-    const voteId = `${user.uid}_${answerId}_Answer`;
+    const voteId = `${user.uid}_${answer.id}_Answer`;
     const voteRef = doc(db, 'votes', voteId);
     const voteData = {
       userId: user.uid,
-      entityId: answerId,
+      entityId: answer.id,
       entityType: 'Answer',
       voteType: type,
       createdAt: serverTimestamp()
@@ -133,9 +132,17 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
 
     setDoc(voteRef, voteData)
       .then(() => {
-        updateDoc(doc(db, 'answers', answerId), {
+        updateDoc(doc(db, 'answers', answer.id), {
           [type === 'upvote' ? 'upvoteCount' : 'downvoteCount']: increment(1)
         }).catch(() => {});
+
+        // Award +10 points to author for receiving an upvote
+        if (type === 'upvote' && answer.userId !== user.uid) {
+          updateDoc(doc(db, 'users', answer.userId), {
+            points: increment(10)
+          }).catch(() => {});
+        }
+
         toast({ title: "Vote Recorded!", description: `Successfully added your ${type}.` });
       })
       .catch(async (e) => {
@@ -211,7 +218,7 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
                   <Button 
                     variant="ghost" 
                     size="icon" 
-                    onClick={() => handleVote(answer.id, 'upvote')}
+                    onClick={() => handleVote(answer, 'upvote')}
                     className="h-10 w-10 rounded-xl hover:bg-primary/10 hover:text-primary transition-colors"
                   >
                     <ChevronUp className="h-6 w-6" />
@@ -220,7 +227,7 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
                   <Button 
                     variant="ghost" 
                     size="icon" 
-                    onClick={() => handleVote(answer.id, 'downvote')}
+                    onClick={() => handleVote(answer, 'downvote')}
                     className="h-10 w-10 rounded-xl hover:bg-destructive/10 hover:text-destructive transition-colors"
                   >
                     <ChevronDown className="h-6 w-6" />
