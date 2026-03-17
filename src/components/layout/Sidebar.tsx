@@ -20,7 +20,8 @@ import {
   Calendar,
   BarChart3,
   Settings,
-  Flame
+  Flame,
+  ShieldAlert
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -80,13 +81,66 @@ export function Sidebar() {
 
   return (
     <div className="space-y-8">
+      {/* Platform Administration Toolset */}
+      {isAdmin && (
+        <div className="space-y-2">
+          <p className="px-4 text-[10px] font-black uppercase tracking-[0.2em] text-indigo-600 mb-2 flex items-center gap-2">
+            <ShieldAlert className="h-3 w-3" />
+            Admin Command
+          </p>
+          <nav className="space-y-1">
+            <Link
+              href="/admin/analytics"
+              className={`flex items-center justify-between px-4 py-3 text-sm font-bold rounded-2xl transition-all border-2 ${
+                pathname === "/admin/analytics" 
+                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-lg shadow-indigo-200' 
+                  : 'bg-indigo-50 border-indigo-100 text-indigo-700 hover:bg-indigo-100'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <BarChart3 className="h-4 w-4" />
+                <span>Global Analytics</span>
+              </div>
+              <ChevronRight className="h-3 w-3" />
+            </Link>
+          </nav>
+        </div>
+      )}
+
+      {/* Educator Toolset */}
+      {isTeacher && (
+        <div className="space-y-2">
+          <p className="px-4 text-[10px] font-black uppercase tracking-[0.2em] text-primary mb-2 flex items-center gap-2">
+            <ShieldCheck className="h-3 w-3" />
+            Educator Tools
+          </p>
+          <nav className="space-y-1">
+            <Link
+              href="/teacher-hub"
+              className={`flex items-center justify-between px-4 py-3 text-sm font-bold rounded-2xl transition-all border-2 ${
+                pathname === "/teacher-hub" 
+                  ? 'bg-primary text-white border-primary shadow-lg shadow-primary/20' 
+                  : 'bg-primary/5 border-primary/10 text-primary hover:bg-primary/10'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <GraduationCap className="h-4 w-4" />
+                <span>Teacher Hub</span>
+              </div>
+              <Star className="h-3 w-3 fill-current text-yellow-500" />
+            </Link>
+          </nav>
+        </div>
+      )}
+
       <nav className="space-y-1">
+        <p className="px-4 text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground mb-2">Main Navigation</p>
         {navItems.map((item) => (
           <Link
             key={item.label}
             href={item.href}
             className={`flex items-center justify-between px-4 py-3.5 text-sm font-bold rounded-2xl transition-all group shadow-none hover:shadow-sm ${
-              pathname === item.href ? 'bg-primary text-white' : 'hover:bg-white hover:text-primary'
+              pathname === item.href ? 'bg-primary text-white shadow-lg shadow-primary/20' : 'hover:bg-white hover:text-primary'
             }`}
           >
             <div className="flex items-center gap-3">
@@ -95,37 +149,6 @@ export function Sidebar() {
             </div>
           </Link>
         ))}
-        {isTeacher && (
-          <Link
-            href="/teacher-hub"
-            className={`flex items-center justify-between px-4 py-3.5 text-sm font-bold rounded-2xl transition-all group shadow-none hover:shadow-sm mt-4 border-2 border-primary/20 bg-primary/5 hover:bg-primary/10 ${
-              pathname === "/teacher-hub" ? 'bg-primary text-white border-primary' : 'text-primary'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <ShieldCheck className={`h-5 w-5 ${pathname === "/teacher-hub" ? 'text-white' : 'text-primary'}`} />
-              <span>Teacher Hub</span>
-            </div>
-            <Star className="h-3 w-3 fill-current text-yellow-500" />
-          </Link>
-        )}
-        {isAdmin && (
-          <div className="pt-4 space-y-1">
-            <p className="px-4 text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground mb-2">Platform Admin</p>
-            <Link
-              href="/admin/analytics"
-              className={`flex items-center justify-between px-4 py-3.5 text-sm font-bold rounded-2xl transition-all group shadow-none hover:shadow-sm border-2 border-indigo-200 bg-indigo-50/50 hover:bg-indigo-100 ${
-                pathname === "/admin/analytics" ? 'bg-indigo-600 text-white border-indigo-600' : 'text-indigo-700'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <BarChart3 className={`h-5 w-5 ${pathname === "/admin/analytics" ? 'text-white' : 'text-indigo-600'}`} />
-                <span>Analytics</span>
-              </div>
-              <Settings className="h-3 w-3" />
-            </Link>
-          </div>
-        )}
       </nav>
 
       {user && profileData && (
