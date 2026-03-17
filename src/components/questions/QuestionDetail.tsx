@@ -27,7 +27,7 @@ import { doc, updateDoc, increment, setDoc, serverTimestamp, deleteDoc } from "f
 import { AIAnswerSection } from "./AIAnswerSection";
 import { EditQuestionDialog } from "./EditQuestionDialog";
 import { useToast } from "@/hooks/use-toast";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
@@ -43,6 +43,14 @@ export function QuestionDetail({ id }: { id: string }) {
   
   const questionRef = useMemoFirebase(() => doc(db, 'questions', id), [db, id]);
   const { data: question, isLoading } = useDoc(questionRef);
+
+  // Real-time feature: Increment view count on mount
+  useEffect(() => {
+    if (id && db) {
+      const qRef = doc(db, 'questions', id);
+      updateDoc(qRef, { viewCount: increment(1) }).catch(() => {});
+    }
+  }, [id, db]);
 
   const handleVote = async (type: 'upvote' | 'downvote') => {
     if (!user) {
