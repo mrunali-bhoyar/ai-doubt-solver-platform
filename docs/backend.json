@@ -53,6 +53,7 @@
         "description": { "type": "string" },
         "userId": { "type": "string" },
         "categoryId": { "type": "string" },
+        "difficulty": { "type": "string", "enum": ["easy", "medium", "hard"] },
         "groupId": { "type": "string", "description": "Optional ID of the private group this question belongs to." }
       },
       "required": ["id", "title", "userId", "categoryId"]

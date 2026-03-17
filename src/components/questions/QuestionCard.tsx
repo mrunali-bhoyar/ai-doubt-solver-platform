@@ -1,3 +1,4 @@
+
 "use client";
 
 import { 
@@ -8,7 +9,8 @@ import {
   CheckCircle2, 
   Sparkles,
   Award,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Zap
 } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -68,14 +70,29 @@ export function QuestionCard({ question }: { question: any }) {
       });
   };
 
+  const getDifficultyColor = (diff: string) => {
+    switch (diff) {
+      case 'easy': return 'bg-green-500/10 text-green-600 border-green-200';
+      case 'medium': return 'bg-amber-500/10 text-amber-600 border-amber-200';
+      case 'hard': return 'bg-indigo-500/10 text-indigo-600 border-indigo-200';
+      default: return 'bg-slate-500/10 text-slate-600';
+    }
+  };
+
   return (
     <Card className="border-none shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden group bg-white rounded-[2rem]">
       <CardHeader className="p-6 pb-2">
         <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge className="bg-primary/5 text-primary border-none rounded-xl px-3 py-1 text-[10px] uppercase font-bold tracking-widest hover:bg-primary/10">
               {question.categoryId}
             </Badge>
+            {question.difficulty && (
+              <Badge variant="outline" className={`rounded-xl px-3 py-1 text-[10px] uppercase font-black tracking-tight flex gap-1 items-center ${getDifficultyColor(question.difficulty)}`}>
+                <Zap className="h-3 w-3 fill-current" />
+                {question.difficulty}
+              </Badge>
+            )}
             {question.isSolved && (
               <Badge className="bg-green-500/10 text-green-600 hover:bg-green-500/15 border-none rounded-xl px-3 py-1 text-[10px] uppercase font-bold tracking-widest flex gap-1 items-center">
                 <CheckCircle2 className="h-3 w-3" />

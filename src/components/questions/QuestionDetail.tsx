@@ -1,3 +1,4 @@
+
 "use client";
 
 import { 
@@ -10,7 +11,8 @@ import {
   Pencil,
   Trash2,
   AlertCircle,
-  Gamepad2
+  Gamepad2,
+  Zap
 } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -117,6 +119,15 @@ export function QuestionDetail({ id }: { id: string }) {
     });
   };
 
+  const getDifficultyColor = (diff: string) => {
+    switch (diff) {
+      case 'easy': return 'bg-green-500/10 text-green-600 border-green-200';
+      case 'medium': return 'bg-amber-500/10 text-amber-600 border-amber-200';
+      case 'hard': return 'bg-indigo-500/10 text-indigo-600 border-indigo-200';
+      default: return 'bg-slate-500/10 text-slate-600';
+    }
+  };
+
   if (isLoading || isDeleting) return <div className="flex justify-center p-20"><Loader2 className="animate-spin h-10 w-10 text-primary" /></div>;
   if (!question) return <div className="text-center p-20 text-muted-foreground">Question not found.</div>;
 
@@ -181,6 +192,12 @@ export function QuestionDetail({ id }: { id: string }) {
              <Badge variant="secondary" className="bg-primary/5 text-primary border-none px-4 py-1.5 rounded-xl font-bold uppercase tracking-widest text-[10px]">
                {question.categoryId}
              </Badge>
+             {question.difficulty && (
+               <Badge variant="outline" className={`rounded-xl px-4 py-1.5 text-[10px] uppercase font-black tracking-tight flex gap-1.5 items-center ${getDifficultyColor(question.difficulty)}`}>
+                 <Zap className="h-3.5 w-3.5 fill-current" />
+                 Difficulty: {question.difficulty}
+               </Badge>
+             )}
              {question.tagIds?.map((tag: string) => (
                <span key={tag} className="text-sm font-bold text-accent bg-accent/5 px-3 py-1 rounded-xl">
                  {tag}

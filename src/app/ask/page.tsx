@@ -25,13 +25,14 @@ import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import Image from "next/image";
 import { checkQuestionQuality, type CheckQuestionQualityOutput } from "@/ai/flows/check-question-quality-flow";
 import { moderateContent } from "@/ai/flows/content-moderation-flow";
+import { detectDifficulty } from "@/ai/flows/detect-difficulty-flow";
 import { Badge } from "@/components/ui/badge";
 import { VoiceInput } from "@/components/questions/VoiceInput";
 import { ImageOCRScanner } from "@/components/questions/ImageOCRScanner";
 import { format, parseISO, differenceInDays } from "date-fns";
 
 export default function AskQuestionPage() {
-  const { user } = useUser();
+  const { user } = userUser();
   const db = useFirestore();
   const storage = useStorage();
   const userDocRef = useMemoFirebase(() => user ? doc(db, 'users', user.uid) : null, [db, user]);
@@ -153,7 +154,16 @@ export default function AskQuestionPage() {
         return;
       }
 
-      // 2. Upload Images to Storage
+      // 2. Detect Difficulty
+      let difficulty = 'medium';
+      try {
+        const diffResult = await detectDifficulty({ title, description });
+        difficulty = diffResult.difficulty;
+      } catch (err) {
+        console.warn("Difficulty detection failed, defaulting to medium", err);
+      }
+
+      // 3. Upload Images to Storage
       const imageURLs: string[] = [];
       for (const image of images) {
         const imageRef = ref(storage, `questions/${user.uid}/${Date.now()}_${image.name}`);
@@ -162,12 +172,13 @@ export default function AskQuestionPage() {
         imageURLs.push(url);
       }
 
-      // 3. Save Question to Firestore
+      // 4. Save Question to Firestore
       const qRef = await addDoc(collection(db, 'questions'), {
         title,
         description,
         imageURLs,
         categoryId: category,
+        difficulty,
         tagIds: tags.split(' ').filter(t => t.startsWith('#')),
         userId: user.uid,
         createdAt: serverTimestamp(),
@@ -183,12 +194,12 @@ export default function AskQuestionPage() {
         }
       });
 
-      // 4. Update streak and points
+      // 5. Update streak and points
       await handleStreakUpdate();
 
       toast({
         title: "Doubt Posted!",
-        description: "Successfully added your question. Points updated!",
+        description: `Successfully added your question. Difficulty: ${difficulty}`,
       });
       router.push(`/questions/${qRef.id}`);
     } catch (error: any) {
@@ -394,7 +405,7 @@ export default function AskQuestionPage() {
               <div className="flex items-center justify-between p-4 bg-secondary/20 rounded-2xl border border-border">
                 <div className="flex items-center gap-3">
                   <ShieldAlert className="h-5 w-5 text-primary" />
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">AI Moderation Active: Your content will be scanned for safety before posting.</p>
+                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">AI Moderation & Difficulty Detection Active: Your content will be analyzed before posting.</p>
                 </div>
               </div>
 
