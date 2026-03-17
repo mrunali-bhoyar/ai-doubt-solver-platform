@@ -30,6 +30,7 @@ import Image from "next/image";
 import { checkQuestionQuality, type CheckQuestionQualityOutput } from "@/ai/flows/check-question-quality-flow";
 import { Badge } from "@/components/ui/badge";
 import { VoiceInput } from "./VoiceInput";
+import { ImageOCRScanner } from "./ImageOCRScanner";
 
 export function AskQuestionDialog({ 
   open, 
@@ -209,7 +210,13 @@ export function AskQuestionDialog({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <Label htmlFor="description">Description</Label>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <ImageOCRScanner 
+                  onExtraction={(text) => {
+                    setDescription(prev => prev ? `${prev}\n\n[Scan]: ${text}` : text);
+                    setQualityFeedback(null);
+                  }}
+                />
                 <VoiceInput 
                   onTranscription={(text) => {
                     setDescription(prev => prev ? `${prev} ${text}` : text);

@@ -8,3 +8,4 @@ import '@/ai/flows/check-question-quality-flow.ts';
 import '@/ai/flows/generate-revision-notes-flow.ts';
 import '@/ai/flows/generate-learning-suggestions-flow.ts';
 import '@/ai/flows/generate-quiz-flow.ts';
+import '@/ai/flows/extract-text-from-image-flow.ts';

@@ -1,14 +1,18 @@
+"use client";
+
 import { Navbar } from "@/components/layout/Navbar";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { QuestionDetail } from "@/components/questions/QuestionDetail";
 import { TrendingQuestions } from "@/components/questions/TrendingQuestions";
+import { use, useMemo } from "react";
 
 type Props = {
   params: Promise<{ id: string }>;
 };
 
-export default async function QuestionPage({ params }: Props) {
-  const { id } = await params;
+export default function QuestionPage({ params }: Props) {
+  const resolvedParams = use(params);
+  const id = resolvedParams.id;
 
   return (
     <div className="min-h-screen flex flex-col">

@@ -25,6 +25,7 @@ import Image from "next/image";
 import { checkQuestionQuality, type CheckQuestionQualityOutput } from "@/ai/flows/check-question-quality-flow";
 import { Badge } from "@/components/ui/badge";
 import { VoiceInput } from "@/components/questions/VoiceInput";
+import { ImageOCRScanner } from "@/components/questions/ImageOCRScanner";
 
 export default function AskQuestionPage() {
   const { user } = useUser();
@@ -218,7 +219,13 @@ export default function AskQuestionPage() {
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <Label htmlFor="description" className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Problem Details</Label>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <ImageOCRScanner 
+                          onExtraction={(text) => {
+                            setDescription(prev => prev ? `${prev}\n\n[Extracted from Image]:\n${text}` : text);
+                            setQualityFeedback(null);
+                          }}
+                        />
                         <VoiceInput 
                           onTranscription={(text) => {
                             setDescription(prev => prev ? `${prev} ${text}` : text);
