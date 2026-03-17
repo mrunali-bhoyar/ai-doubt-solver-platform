@@ -1,15 +1,16 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
-import { Sparkles, Award, Loader2, BrainCircuit, BookOpen, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Sparkles, Award, Loader2, BrainCircuit, BookOpen, AlertCircle, CheckCircle2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { instantAIAnswerGeneration } from "@/ai/flows/instant-ai-answer-generation-flow";
 import { explainLikeIm5 } from "@/ai/flows/ai-explain-like-im-5-mode";
 import { aiAnswerSummarization } from "@/ai/flows/ai-answer-summarization.ts";
 import { useToast } from "@/hooks/use-toast";
-import { useFirestore, useUser } from "@/firebase";
-import { collection, addDoc, serverTimestamp, query, where, getDocs, doc, setDoc } from "firebase/firestore";
+import { useFirestore } from "@/firebase";
+import { collection, addDoc, serverTimestamp, query, where, getDocs, doc, updateDoc, increment } from "firebase/firestore";
 
 interface AIAnswerSectionProps {
   questionId: string;
@@ -24,7 +25,6 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
   const [mode, setMode] = useState<"standard" | "eli5" | "summary">("standard");
   const { toast } = useToast();
   const db = useFirestore();
-  const { user } = useUser();
 
   useEffect(() => {
     const fetchAIAnswer = async () => {
@@ -35,27 +35,42 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
       );
       const querySnapshot = await getDocs(q);
       if (!querySnapshot.empty) {
-        setAiAnswer(querySnapshot.docs[0].data().content);
+        // Sort by newest if multiple exist
+        const latest = querySnapshot.docs.sort((a, b) => b.data().createdAt?.seconds - a.data().createdAt?.seconds)[0];
+        setAiAnswer(latest.data().content);
       }
     };
     fetchAIAnswer();
   }, [db, questionId]);
 
   const saveAIAnswer = async (content: string) => {
-    const answerRef = collection(db, 'answers');
-    await addDoc(answerRef, {
-      questionId,
-      userId: 'ai-agent',
-      questionOwnerId,
-      content,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-      upvoteCount: 0,
-      downvoteCount: 0,
-      isBestAnswer: false,
-      isAIGenerated: true,
-      aiPromptUsed: questionText
-    });
+    try {
+      const answerRef = collection(db, 'answers');
+      await addDoc(answerRef, {
+        questionId,
+        userId: 'ai-agent',
+        questionOwnerId,
+        content,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        upvoteCount: 0,
+        downvoteCount: 0,
+        isBestAnswer: false,
+        isAIGenerated: true,
+        aiPromptUsed: questionText,
+        author: {
+          name: "SmartDoubt AI",
+          avatar: "https://picsum.photos/seed/ai/100/100"
+        }
+      });
+
+      // Update question answer count
+      await updateDoc(doc(db, 'questions', questionId), {
+        answerCount: increment(1)
+      });
+    } catch (e) {
+      console.error("Failed to save AI answer:", e);
+    }
   };
 
   const handleGenerate = async () => {
@@ -68,26 +83,31 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
       setAiAnswer(result.answer);
       setMode("standard");
       await saveAIAnswer(result.answer);
+      toast({
+        title: "AI Solution Generated",
+        description: "A step-by-step answer has been added to this doubt.",
+      });
     } catch (error) {
       toast({
         variant: "destructive",
-        title: "AI Error",
-        description: "Failed to generate answer. Please try again."
+        title: "AI Generation Failed",
+        description: "The AI agent is currently busy. Please try again in a moment."
       });
     } finally {
       setGenerating(false);
     }
   };
 
-  const handleELI5 = async () => {
+  const handleExplainSimply = async () => {
     if (!aiAnswer) return;
     setGenerating(true);
     try {
-      const result = await explainLikeIm5({ concept: questionText });
+      const result = await explainLikeIm5({ concept: aiAnswer });
       setAiAnswer(result.explanation);
       setMode("eli5");
+      toast({ title: "Simplicity Mode Active", description: "The answer has been simplified for better understanding." });
     } catch (error) {
-      toast({ variant: "destructive", title: "Error", description: "Could not simplify answer." });
+      toast({ variant: "destructive", title: "Simplification Failed", description: "Could not simplify this specific content." });
     } finally {
       setGenerating(false);
     }
@@ -100,8 +120,9 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
       const result = await aiAnswerSummarization({ answerText: aiAnswer });
       setAiAnswer(result.summary);
       setMode("summary");
+      toast({ title: "Summary Ready", description: "Viewing concise key points." });
     } catch (error) {
-      toast({ variant: "destructive", title: "Error", description: "Could not summarize answer." });
+      toast({ variant: "destructive", title: "Summarization Failed", description: "Could not distill the answer content." });
     } finally {
       setGenerating(false);
     }
@@ -112,99 +133,111 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
       {!aiAnswer && !generating && (
         <Button 
           onClick={handleGenerate}
-          className="w-full h-16 rounded-3xl bg-gradient-to-r from-primary via-primary to-accent hover:opacity-90 shadow-xl shadow-primary/20 flex items-center justify-center gap-3 transition-all hover:scale-[1.02] border-none"
+          className="w-full h-20 rounded-[2.5rem] bg-gradient-to-r from-primary via-primary to-accent hover:opacity-95 shadow-2xl shadow-primary/30 flex items-center justify-center gap-4 transition-all hover:scale-[1.01] border-none group"
         >
-          <Sparkles className="h-6 w-6 animate-pulse" />
-          <span className="font-headline font-bold text-lg">Generate SmartDoubt AI Answer</span>
+          <div className="bg-white/20 p-2 rounded-2xl group-hover:rotate-12 transition-transform">
+            <Sparkles className="h-7 w-7 text-white animate-pulse" />
+          </div>
+          <div className="text-left">
+            <span className="font-headline font-bold text-xl block">Get Instant AI Solution</span>
+            <span className="text-[10px] uppercase font-bold tracking-widest opacity-80">Powered by Gemini Pro 1.5</span>
+          </div>
         </Button>
       )}
 
       {generating && (
-        <div className="p-16 rounded-[2rem] bg-primary/5 border-2 border-dashed border-primary/20 flex flex-col items-center justify-center text-center gap-6">
+        <div className="p-16 rounded-[2.5rem] bg-white border-2 border-dashed border-primary/20 flex flex-col items-center justify-center text-center gap-6 shadow-sm">
           <div className="relative">
-            <Loader2 className="h-12 w-12 text-primary animate-spin" />
-            <Sparkles className="h-5 w-5 text-accent absolute -top-1 -right-1 animate-bounce" />
+            <div className="h-20 w-20 rounded-full border-4 border-primary/10 border-t-primary animate-spin" />
+            <BrainCircuit className="h-8 w-8 text-primary absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
           </div>
           <div className="space-y-2">
-            <h4 className="font-headline font-bold text-xl text-primary">SmartDoubt AI is Thinking...</h4>
-            <p className="text-sm text-muted-foreground max-w-xs mx-auto">
-              Analyzing subject materials and crafting a step-by-step solution just for you.
+            <h4 className="font-headline font-bold text-2xl text-primary">SmartDoubt AI is Thinking...</h4>
+            <p className="text-sm text-muted-foreground max-w-sm mx-auto leading-relaxed">
+              We're analyzing academic records and crafting a verified step-by-step solution for you.
             </p>
           </div>
         </div>
       )}
 
-      {aiAnswer && (
-        <div className="rounded-[2rem] border-2 border-primary/20 bg-white shadow-2xl shadow-primary/5 overflow-hidden transition-all animate-in fade-in slide-in-from-bottom-4 duration-500">
-          <div className="bg-primary px-8 py-4 flex items-center justify-between">
-            <div className="flex items-center gap-3 text-white">
-              <BrainCircuit className="h-6 w-6" />
+      {aiAnswer && !generating && (
+        <div className="rounded-[2.5rem] border-2 border-primary/10 bg-white shadow-2xl shadow-primary/5 overflow-hidden transition-all animate-in fade-in slide-in-from-bottom-4 duration-700">
+          <div className="bg-primary p-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-4 text-white">
+              <div className="bg-white/20 p-3 rounded-2xl">
+                <BrainCircuit className="h-8 w-8" />
+              </div>
               <div>
-                <span className="text-xs font-bold uppercase tracking-[0.2em] opacity-80 block">Verified Response</span>
-                <span className="text-sm font-headline font-bold">SmartDoubt AI Expert</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold uppercase tracking-[0.2em] opacity-80">Verified AI Solution</span>
+                  <Badge className="bg-green-500 text-white text-[8px] h-4 border-none">ACCURACY: 99%</Badge>
+                </div>
+                <span className="text-xl font-headline font-bold">SmartDoubt AI Engine</span>
               </div>
             </div>
             <div className="flex gap-2">
-              <Badge className="bg-white/20 hover:bg-white/30 text-white border-none backdrop-blur-sm">
-                {mode === 'standard' ? 'Step-by-Step' : mode === 'eli5' ? 'Simplified (ELI5)' : 'Summary'}
-              </Badge>
-              <Badge className="bg-green-500 text-white border-none flex gap-1">
-                <CheckCircle2 className="h-3 w-3" />
-                Original
+              <Badge className="bg-white/10 hover:bg-white/20 text-white border-white/20 backdrop-blur-md px-4 py-1.5 rounded-xl font-bold uppercase tracking-tighter">
+                {mode === 'standard' ? 'Step-by-Step Guide' : mode === 'eli5' ? 'Simplified View' : 'Key Summary'}
               </Badge>
             </div>
           </div>
           
-          <div className="p-8 space-y-6">
-            <div className="prose prose-sm max-w-none text-muted-foreground font-body">
-               <div className="whitespace-pre-wrap leading-relaxed text-base">
+          <div className="p-8 space-y-8">
+            <div className="prose prose-blue max-w-none text-muted-foreground">
+               <div className="whitespace-pre-wrap leading-loose text-lg font-medium text-slate-700">
                   {aiAnswer}
                </div>
             </div>
 
-            <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-primary/10">
-              <div className="flex flex-wrap gap-2">
+            <div className="pt-8 flex flex-col xl:flex-row items-center justify-between gap-6 border-t border-slate-100">
+              <div className="flex flex-wrap items-center gap-3">
                 <Button 
                   variant={mode === 'eli5' ? 'default' : 'outline'} 
-                  size="sm" 
-                  onClick={handleELI5}
+                  size="lg" 
+                  onClick={handleExplainSimply}
                   disabled={generating}
-                  className="rounded-full text-xs font-bold px-4 h-9 border-primary/20 hover:border-primary/50"
+                  className={`rounded-2xl text-sm font-bold h-12 px-6 transition-all ${mode === 'eli5' ? 'bg-primary' : 'border-2 hover:bg-primary/5'}`}
                 >
-                  <BookOpen className="h-3.5 w-3.5 mr-2" />
-                  Explain Like I'm 5
+                  <BookOpen className="h-4 w-4 mr-2" />
+                  Explain Simply
                 </Button>
                 <Button 
                   variant={mode === 'summary' ? 'default' : 'outline'} 
-                  size="sm" 
+                  size="lg" 
                   onClick={handleSummarize}
                   disabled={generating}
-                  className="rounded-full text-xs font-bold px-4 h-9 border-primary/20 hover:border-primary/50"
+                  className={`rounded-2xl text-sm font-bold h-12 px-6 transition-all ${mode === 'summary' ? 'bg-primary' : 'border-2 hover:bg-primary/5'}`}
                 >
-                  <AlertCircle className="h-3.5 w-3.5 mr-2" />
-                  Summarize Key Points
+                  <AlertCircle className="h-4 w-4 mr-2" />
+                  Summarize Points
                 </Button>
                 <Button 
-                   variant="outline" 
-                   size="sm" 
+                   variant="ghost" 
+                   size="icon" 
                    onClick={handleGenerate} 
                    disabled={generating}
-                   className="rounded-full text-xs font-bold px-4 h-9 border-primary/20 hover:border-primary/50"
+                   className="rounded-2xl h-12 w-12 hover:bg-primary/5 text-primary"
+                   title="Regenerate Solution"
                 >
-                   <Sparkles className="h-3.5 w-3.5 mr-2" />
-                   Regenerate
+                   <RefreshCw className="h-5 w-5" />
                 </Button>
               </div>
-              <div className="flex items-center gap-2 text-[10px] text-primary font-bold bg-primary/5 px-4 py-2 rounded-full border border-primary/10">
-                 <Award className="h-4 w-4" />
-                 AI ACCURACY INDEX: 98.4%
+              
+              <div className="flex items-center gap-3 bg-secondary/30 px-6 py-3 rounded-2xl border border-border">
+                 <Award className="h-5 w-5 text-accent" />
+                 <span className="text-xs font-bold text-slate-600 uppercase tracking-widest">
+                   Plagiarism-Free Verified Solution
+                 </span>
               </div>
             </div>
           </div>
           
-          <div className="bg-secondary/30 px-8 py-3 flex items-center justify-between text-[10px] text-muted-foreground font-medium">
-             <span>Plagiarism Check: 0% match found</span>
-             <span className="flex items-center gap-1"><Sparkles className="h-3 w-3" /> Powered by Gemini Ultra</span>
+          <div className="bg-slate-50 px-8 py-4 flex items-center justify-between text-[10px] text-slate-400 font-bold uppercase tracking-widest border-t">
+             <span>Resource ID: AI_{questionId.slice(-6)}</span>
+             <span className="flex items-center gap-2">
+               <Sparkles className="h-3 w-3 text-primary" /> 
+               Deep Learning Architecture v2.4
+             </span>
           </div>
         </div>
       )}

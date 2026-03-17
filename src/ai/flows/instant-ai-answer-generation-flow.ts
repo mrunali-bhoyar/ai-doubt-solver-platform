@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview This file defines a Genkit flow for generating instant AI-powered academic answers.
@@ -42,18 +43,24 @@ const instantAIAnswerGenerationPrompt = ai.definePrompt({
   name: 'instantAIAnswerGenerationPrompt',
   input: {schema: InstantAIAnswerGenerationInputSchema},
   output: {schema: InstantAIAnswerGenerationOutputSchema},
-  prompt: `You are an expert academic tutor. Your task is to provide a clear, concise, step-by-step, and accurate answer to the academic question provided.
-Explain the concepts thoroughly, breaking down complex ideas into understandable steps.
+  prompt: `You are an expert academic tutor. Your task is to provide a clear, professional, and highly accurate answer to the academic question provided.
+
+STRICT REQUIREMENTS:
+1. Always provide a structured STEP-BY-STEP explanation.
+2. Use clear headings for each step (e.g., "Step 1: Understand the core concept").
+3. Include relevant formulas or logical axioms where applicable.
+4. Conclude with a "Final Conclusion" or "Key takeaway" section.
+5. If the subject is Programming, include code comments explaining the logic.
 
 Question: {{{questionText}}}
 {{#if subject}}
-Subject: {{{subject}}}
+Subject Area: {{{subject}}}
 {{/if}}
 {{#if questionImage}}
-Image: {{media url=questionImage}}
+Reference Image Provided: {{media url=questionImage}}
 {{/if}}
 
-Provide your answer in a detailed, step-by-step format.`,
+Provide your comprehensive, step-by-step solution below:`,
 });
 
 const instantAIAnswerGenerationFlow = ai.defineFlow(
