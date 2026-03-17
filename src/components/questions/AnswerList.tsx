@@ -173,6 +173,13 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
 
   const { data: rawAnswers, isLoading } = useCollection(answersQuery);
 
+  const toggleComments = (answerId: string) => {
+    setShowComments(prev => ({
+      ...prev,
+      [answerId]: !prev[answerId]
+    }));
+  };
+
   // --- SMART RANKING LOGIC ---
   const calculateSmartScore = (answer: any) => {
     let score = (answer.upvoteCount || 0) - (answer.downvoteCount || 0);
