@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Sparkles, Award, Loader2, BrainCircuit, BookOpen, AlertCircle, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -8,17 +8,55 @@ import { instantAIAnswerGeneration } from "@/ai/flows/instant-ai-answer-generati
 import { explainLikeIm5 } from "@/ai/flows/ai-explain-like-im-5-mode";
 import { aiAnswerSummarization } from "@/ai/flows/ai-answer-summarization.ts";
 import { useToast } from "@/hooks/use-toast";
+import { useFirestore, useUser } from "@/firebase";
+import { collection, addDoc, serverTimestamp, query, where, getDocs, doc, setDoc } from "firebase/firestore";
 
 interface AIAnswerSectionProps {
+  questionId: string;
   questionText: string;
+  questionOwnerId: string;
   subject?: string;
 }
 
-export function AIAnswerSection({ questionText, subject }: AIAnswerSectionProps) {
+export function AIAnswerSection({ questionId, questionText, questionOwnerId, subject }: AIAnswerSectionProps) {
   const [aiAnswer, setAiAnswer] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [mode, setMode] = useState<"standard" | "eli5" | "summary">("standard");
   const { toast } = useToast();
+  const db = useFirestore();
+  const { user } = useUser();
+
+  useEffect(() => {
+    const fetchAIAnswer = async () => {
+      const q = query(
+        collection(db, 'answers'),
+        where('questionId', '==', questionId),
+        where('isAIGenerated', '==', true)
+      );
+      const querySnapshot = await getDocs(q);
+      if (!querySnapshot.empty) {
+        setAiAnswer(querySnapshot.docs[0].data().content);
+      }
+    };
+    fetchAIAnswer();
+  }, [db, questionId]);
+
+  const saveAIAnswer = async (content: string) => {
+    const answerRef = collection(db, 'answers');
+    await addDoc(answerRef, {
+      questionId,
+      userId: 'ai-agent',
+      questionOwnerId,
+      content,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      upvoteCount: 0,
+      downvoteCount: 0,
+      isBestAnswer: false,
+      isAIGenerated: true,
+      aiPromptUsed: questionText
+    });
+  };
 
   const handleGenerate = async () => {
     setGenerating(true);
@@ -29,6 +67,7 @@ export function AIAnswerSection({ questionText, subject }: AIAnswerSectionProps)
       });
       setAiAnswer(result.answer);
       setMode("standard");
+      await saveAIAnswer(result.answer);
     } catch (error) {
       toast({
         variant: "destructive",

@@ -16,27 +16,70 @@ import {
 } from "@/components/ui/select";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { Sparkles, Image as ImageIcon, Loader2, Send, Info } from "lucide-react";
+import { Sparkles, Loader2, Send, Info } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useFirestore, useUser } from "@/firebase";
+import { collection, addDoc, serverTimestamp, updateDoc, doc, increment } from "firebase/firestore";
 
 export default function AskQuestionPage() {
+  const { user } = useUser();
+  const db = useFirestore();
   const [loading, setLoading] = useState(false);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [category, setCategory] = useState("science");
+  const [tags, setTags] = useState("");
   const { toast } = useToast();
   const router = useRouter();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) {
+      toast({ title: "Auth Required", description: "Please sign in to post questions." });
+      router.push('/login');
+      return;
+    }
+
     setLoading(true);
-    
-    // Simulate API call for question posting
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      const qRef = await addDoc(collection(db, 'questions'), {
+        title,
+        description,
+        categoryId: category,
+        tagIds: tags.split(' ').filter(t => t.startsWith('#')),
+        userId: user.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        viewCount: 0,
+        upvoteCount: 0,
+        downvoteCount: 0,
+        answerCount: 0,
+        isSolved: false,
+        author: {
+          name: user.displayName,
+          avatar: user.photoURL,
+        }
+      });
+
+      // Award points (+2 for asking)
+      await updateDoc(doc(db, 'users', user.uid), {
+        points: increment(2)
+      });
+
       toast({
         title: "Doubt Posted!",
-        description: "Successfully added your question. AI is now preparing a solution.",
+        description: "Successfully added your question. You earned +2 points!",
       });
-      router.push('/');
-    }, 2000);
+      router.push(`/questions/${qRef.id}`);
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: error.message,
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -67,6 +110,8 @@ export default function AskQuestionPage() {
                     <Label htmlFor="title" className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Question Title</Label>
                     <Input 
                       id="title" 
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
                       placeholder="e.g. How to balance a complex chemical redox equation?" 
                       required 
                       className="h-14 rounded-2xl text-lg border-2 focus:border-primary/50 transition-all"
@@ -76,7 +121,7 @@ export default function AskQuestionPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="space-y-3">
                       <Label htmlFor="category" className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Category</Label>
-                      <Select defaultValue="science">
+                      <Select value={category} onValueChange={setCategory}>
                         <SelectTrigger id="category" className="h-14 rounded-2xl border-2">
                           <SelectValue placeholder="Select Subject" />
                         </SelectTrigger>
@@ -92,6 +137,8 @@ export default function AskQuestionPage() {
                       <Label htmlFor="tags" className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Search Tags</Label>
                       <Input 
                         id="tags" 
+                        value={tags}
+                        onChange={(e) => setTags(e.target.value)}
                         placeholder="#chemistry #reaction #help" 
                         className="h-14 rounded-2xl border-2"
                       />
@@ -102,27 +149,12 @@ export default function AskQuestionPage() {
                     <Label htmlFor="description" className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Problem Details</Label>
                     <Textarea 
                       id="description" 
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
                       placeholder="Explain what exactly you are stuck with. Include formulas, steps you've already tried, or any specific constraints..." 
                       className="min-h-[200px] resize-none rounded-2xl text-base border-2 p-4"
                       required
                     />
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="flex flex-col items-center justify-center p-8 border-2 border-dashed border-primary/20 rounded-3xl bg-primary/5 group hover:border-primary hover:bg-white transition-all cursor-pointer">
-                      <ImageIcon className="h-10 w-10 text-primary mb-2 group-hover:scale-110 transition-transform" />
-                      <p className="font-bold text-sm">Upload Photo</p>
-                      <p className="text-[10px] text-muted-foreground">OCR will read text from image</p>
-                    </div>
-                    <div className="p-6 bg-secondary/20 rounded-3xl space-y-3">
-                       <div className="flex items-center gap-2 text-primary">
-                         <Info className="h-4 w-4" />
-                         <span className="text-xs font-bold uppercase tracking-wider">Community Tip</span>
-                       </div>
-                       <p className="text-[11px] text-muted-foreground leading-relaxed">
-                         Questions with clear titles and specific details get answered 3x faster than vague ones.
-                       </p>
-                    </div>
                   </div>
                 </CardContent>
               </Card>
