@@ -97,16 +97,17 @@ service cloud.firestore {
       }
     }
 
-    // AI Study Buddy Rules - Refined for owner privacy and query filtering
+    // AI Study Buddy Rules - Corrected for Query Filtering
     match /ai_chats/{chatId} {
-      // Allow read/list if the user is the owner of the session
-      allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
+      // Standard owner-based read/write rules
+      // Removing 'resource == null' allows Firestore to statically verify filtered queries
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
 
       match /messages/{messageId} {
-        // Messages are accessible to the session owner
-        allow read, write: if isSignedIn();
+        // Messages are private to the session owner
+        allow read, write: if isSignedIn() && get(/databases/$(database)/documents/ai_chats/$(chatId)).data.userId == request.auth.uid;
       }
     }
 

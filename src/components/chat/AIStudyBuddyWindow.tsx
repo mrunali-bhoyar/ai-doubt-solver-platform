@@ -126,7 +126,7 @@ export function AIStudyBuddyWindow({ chatId }: AIStudyBuddyWindowProps) {
             <BrainCircuit className="h-6 w-6" />
           </div>
           <div>
-            <h3 className="font-headline font-bold text-lg">SmartBuddy Tutor</h3>
+            <h3 className="font-headline font-bold text-lg">{chat?.topic || 'Tutoring Session'}</h3>
             <div className="flex items-center gap-2">
               <span className="h-2 w-2 bg-green-500 rounded-full animate-pulse" />
               <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-tight">AI Teaching Mode Active</span>
