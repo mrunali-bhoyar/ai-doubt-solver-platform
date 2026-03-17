@@ -16,18 +16,22 @@ import {
 } from "@/components/ui/select";
 import { useState, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { Sparkles, Loader2, Send, Image as ImageIcon, X } from "lucide-react";
+import { Sparkles, Loader2, Send, Image as ImageIcon, X, AlertCircle, CheckCircle2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useFirestore, useUser, useStorage } from "@/firebase";
 import { collection, addDoc, serverTimestamp, updateDoc, doc, increment } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import Image from "next/image";
+import { checkQuestionQuality, type CheckQuestionQualityOutput } from "@/ai/flows/check-question-quality-flow";
 
 export default function AskQuestionPage() {
   const { user } = useUser();
   const db = useFirestore();
   const storage = useStorage();
   const [loading, setLoading] = useState(false);
+  const [checkingQuality, setCheckingQuality] = useState(false);
+  const [qualityFeedback, setQualityFeedback] = useState<CheckQuestionQualityOutput | null>(null);
+  
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("science");
@@ -56,11 +60,37 @@ export default function AskQuestionPage() {
     });
   };
 
+  const handleCheckQuality = async () => {
+    if (!title || !description) {
+      toast({ title: "Details Required", description: "Please fill in the title and description first." });
+      return;
+    }
+    setCheckingQuality(true);
+    try {
+      const feedback = await checkQuestionQuality({ title, description });
+      setQualityFeedback(feedback);
+      if (feedback.isAcceptable) {
+        toast({ title: "Looks Good!", description: "AI suggests this doubt is clear and ready to be posted." });
+      } else {
+        toast({ variant: "destructive", title: "Improvements Needed", description: "AI found some issues with your question clarity." });
+      }
+    } catch (error) {
+      toast({ variant: "destructive", title: "Quality Check Failed", description: "AI agent is unavailable. You can still try to post." });
+    } finally {
+      setCheckingQuality(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) {
       toast({ title: "Auth Required", description: "Please sign in to post questions." });
       router.push('/login');
+      return;
+    }
+
+    if (qualityFeedback && !qualityFeedback.isAcceptable) {
+      toast({ variant: "destructive", title: "Quality Alert", description: "Please address the AI feedback before posting." });
       return;
     }
 
@@ -146,7 +176,10 @@ export default function AskQuestionPage() {
                     <Input 
                       id="title" 
                       value={title}
-                      onChange={(e) => setTitle(e.target.value)}
+                      onChange={(e) => {
+                        setTitle(e.target.value);
+                        setQualityFeedback(null);
+                      }}
                       placeholder="e.g. How to balance a complex chemical redox equation?" 
                       required 
                       className="h-14 rounded-2xl text-lg border-2 focus:border-primary/50 transition-all"
@@ -181,16 +214,64 @@ export default function AskQuestionPage() {
                   </div>
 
                   <div className="space-y-3">
-                    <Label htmlFor="description" className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Problem Details</Label>
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="description" className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Problem Details</Label>
+                      <Button 
+                        type="button" 
+                        variant="outline" 
+                        size="sm" 
+                        onClick={handleCheckQuality}
+                        disabled={checkingQuality || !title || !description}
+                        className="rounded-full text-[10px] font-bold h-7 bg-primary/5 hover:bg-primary/10 border-primary/20"
+                      >
+                        {checkingQuality ? <Loader2 className="h-3 w-3 animate-spin mr-2" /> : <Sparkles className="h-3 w-3 mr-2" />}
+                        Check Quality
+                      </Button>
+                    </div>
                     <Textarea 
                       id="description" 
                       value={description}
-                      onChange={(e) => setDescription(e.target.value)}
+                      onChange={(e) => {
+                        setDescription(e.target.value);
+                        setQualityFeedback(null);
+                      }}
                       placeholder="Explain what exactly you are stuck with. Include formulas, steps you've already tried, or any specific constraints..." 
                       className="min-h-[200px] resize-none rounded-2xl text-base border-2 p-4"
                       required
                     />
                   </div>
+
+                  {qualityFeedback && (
+                    <div className={`p-6 rounded-2xl border-2 animate-in fade-in slide-in-from-top-4 ${qualityFeedback.isAcceptable ? 'bg-green-50 border-green-200' : 'bg-orange-50 border-orange-200'}`}>
+                      <div className="flex items-start gap-4">
+                        {qualityFeedback.isAcceptable ? (
+                          <CheckCircle2 className="h-6 w-6 text-green-600 shrink-0" />
+                        ) : (
+                          <AlertCircle className="h-6 w-6 text-orange-600 shrink-0" />
+                        )}
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <h4 className={`text-sm font-bold ${qualityFeedback.isAcceptable ? 'text-green-800' : 'text-orange-800'}`}>
+                              AI Quality Assessment: {qualityFeedback.score}%
+                            </h4>
+                            <Badge variant="outline" className={qualityFeedback.isAcceptable ? 'bg-green-100 text-green-700 border-green-300' : 'bg-orange-100 text-orange-700 border-orange-300'}>
+                              {qualityFeedback.isAcceptable ? 'Ready' : 'Improvement Needed'}
+                            </Badge>
+                          </div>
+                          <p className="text-xs text-muted-foreground italic leading-relaxed">
+                            {qualityFeedback.feedback}
+                          </p>
+                          {qualityFeedback.suggestions.length > 0 && (
+                            <ul className="list-disc pl-4 space-y-1">
+                              {qualityFeedback.suggestions.map((s, i) => (
+                                <li key={i} className="text-[11px] font-medium text-slate-700">{s}</li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="space-y-3">
                     <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Reference Photos</Label>
@@ -252,8 +333,8 @@ export default function AskQuestionPage() {
                 </Button>
                 <Button 
                   type="submit" 
-                  disabled={loading}
-                  className="rounded-2xl px-12 h-14 bg-primary hover:bg-primary/90 shadow-xl shadow-primary/20 text-lg font-bold flex gap-3 border-none"
+                  disabled={loading || checkingQuality || (qualityFeedback !== null && !qualityFeedback.isAcceptable)}
+                  className="rounded-2xl px-12 h-14 bg-primary hover:bg-primary/90 shadow-xl shadow-primary/20 text-lg font-bold flex gap-3 border-none disabled:opacity-50"
                 >
                   {loading ? <Loader2 className="animate-spin h-5 w-5" /> : (
                     <>

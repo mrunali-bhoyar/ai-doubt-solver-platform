@@ -21,12 +21,14 @@ import {
 } from "@/components/ui/select";
 import { useState, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { Sparkles, Image as ImageIcon, Loader2, X } from "lucide-react";
+import { Sparkles, Image as ImageIcon, Loader2, X, AlertCircle, CheckCircle2 } from "lucide-react";
 import { useFirestore, useUser, useStorage } from "@/firebase";
 import { collection, addDoc, serverTimestamp, doc, updateDoc, increment } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import { checkQuestionQuality, type CheckQuestionQualityOutput } from "@/ai/flows/check-question-quality-flow";
+import { Badge } from "@/components/ui/badge";
 
 export function AskQuestionDialog({ 
   open, 
@@ -36,6 +38,9 @@ export function AskQuestionDialog({
   onOpenChange: (val: boolean) => void 
 }) {
   const [loading, setLoading] = useState(false);
+  const [checkingQuality, setCheckingQuality] = useState(false);
+  const [qualityFeedback, setQualityFeedback] = useState<CheckQuestionQualityOutput | null>(null);
+
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("math");
@@ -67,10 +72,28 @@ export function AskQuestionDialog({
     });
   };
 
+  const handleCheckQuality = async () => {
+    if (!title || !description) return;
+    setCheckingQuality(true);
+    try {
+      const feedback = await checkQuestionQuality({ title, description });
+      setQualityFeedback(feedback);
+    } catch (error) {
+      toast({ variant: "destructive", title: "AI Unavailable", description: "Could not perform quality check." });
+    } finally {
+      setCheckingQuality(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) {
       toast({ title: "Auth Required", description: "Please sign in to post questions." });
+      return;
+    }
+
+    if (qualityFeedback && !qualityFeedback.isAcceptable) {
+      toast({ variant: "destructive", title: "Quality Alert", description: "Please improve your doubt clarity first." });
       return;
     }
 
@@ -147,7 +170,10 @@ export function AskQuestionDialog({
             <Input 
               id="title" 
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                setQualityFeedback(null);
+              }}
               placeholder="e.g. How to solve quadratic equations?" 
               required 
             />
@@ -180,16 +206,44 @@ export function AskQuestionDialog({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="description">Description</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="description">Description</Label>
+              <Button 
+                type="button" 
+                variant="ghost" 
+                size="sm" 
+                onClick={handleCheckQuality}
+                disabled={checkingQuality || !title || !description}
+                className="h-7 text-[10px] font-bold text-primary"
+              >
+                {checkingQuality ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Sparkles className="h-3 w-3 mr-1" />}
+                Quality Check
+              </Button>
+            </div>
             <Textarea 
               id="description" 
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={(e) => {
+                setDescription(e.target.value);
+                setQualityFeedback(null);
+              }}
               placeholder="Paste your question details or problem statement here..." 
               className="min-h-[150px] resize-none"
               required
             />
           </div>
+
+          {qualityFeedback && (
+            <div className={`p-4 rounded-xl border-2 ${qualityFeedback.isAcceptable ? 'bg-green-50 border-green-200' : 'bg-orange-50 border-orange-200'}`}>
+              <div className="flex items-start gap-3">
+                {qualityFeedback.isAcceptable ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <AlertCircle className="h-5 w-5 text-orange-600" />}
+                <div className="space-y-1">
+                  <p className="text-xs font-bold">{qualityFeedback.score}% Clarity Score</p>
+                  <p className="text-[10px] text-muted-foreground">{qualityFeedback.feedback}</p>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label>Attachments</Label>
@@ -224,7 +278,7 @@ export function AskQuestionDialog({
                       onClick={() => removeImage(index)}
                       className="absolute top-1 right-1 bg-black/50 text-white p-1 rounded-full"
                     >
-                      <X className="h-2 w-2" />
+                      <X className="h-2.5 w-2.5" />
                     </button>
                   </div>
                 ))}
@@ -237,7 +291,7 @@ export function AskQuestionDialog({
           <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button 
             onClick={handleSubmit} 
-            disabled={loading || !title || !description}
+            disabled={loading || !title || !description || checkingQuality || (qualityFeedback !== null && !qualityFeedback.isAcceptable)}
             className="rounded-full px-8 bg-primary hover:bg-primary/90"
           >
             {loading ? <Loader2 className="animate-spin h-4 w-4" /> : "Post Question"}
