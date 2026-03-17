@@ -8,21 +8,36 @@ import {
   Bookmark,
   Award,
   AlertCircle,
-  Loader2
+  Loader2,
+  MoreVertical,
+  Pencil,
+  Trash2
 } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { 
+  DropdownMenu, 
+  DropdownMenuContent, 
+  DropdownMenuItem, 
+  DropdownMenuTrigger 
+} from "@/components/ui/dropdown-menu";
 import { useFirestore, useDoc, useMemoFirebase, useUser } from "@/firebase";
 import { doc, updateDoc, increment, setDoc, serverTimestamp, deleteDoc } from "firebase/firestore";
 import { AIAnswerSection } from "./AIAnswerSection";
+import { EditQuestionDialog } from "./EditQuestionDialog";
 import { useToast } from "@/hooks/use-toast";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 
 export function QuestionDetail({ id }: { id: string }) {
   const db = useFirestore();
   const { user } = useUser();
   const { toast } = useToast();
+  const router = useRouter();
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   
   const questionRef = useMemoFirebase(() => doc(db, 'questions', id), [db, id]);
   const { data: question, isLoading } = useDoc(questionRef);
@@ -37,7 +52,6 @@ export function QuestionDetail({ id }: { id: string }) {
     const voteRef = doc(db, 'votes', voteId);
 
     try {
-      // In production, use a transaction. For MVP, we check existence then write.
       await setDoc(voteRef, {
         userId: user.uid,
         entityId: id,
@@ -56,8 +70,25 @@ export function QuestionDetail({ id }: { id: string }) {
     }
   };
 
-  if (isLoading) return <div className="flex justify-center p-20"><Loader2 className="animate-spin h-10 w-10 text-primary" /></div>;
+  const handleDelete = async () => {
+    if (!confirm("Are you sure you want to delete this question? This cannot be undone.")) return;
+    
+    setIsDeleting(true);
+    try {
+      await deleteDoc(questionRef);
+      toast({ title: "Question Deleted", description: "Your doubt has been removed." });
+      router.push('/');
+    } catch (error: any) {
+      toast({ variant: "destructive", title: "Delete Failed", description: error.message });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  if (isLoading || isDeleting) return <div className="flex justify-center p-20"><Loader2 className="animate-spin h-10 w-10 text-primary" /></div>;
   if (!question) return <div className="text-center p-20 text-muted-foreground">Question not found.</div>;
+
+  const isOwner = user?.uid === question.userId;
 
   return (
     <div className="space-y-6">
@@ -84,6 +115,23 @@ export function QuestionDetail({ id }: { id: string }) {
               <Button size="icon" variant="outline" className="h-10 w-10 rounded-full border-border hover:bg-secondary">
                 <Bookmark className="h-4 w-4" />
               </Button>
+              {isOwner && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="icon" variant="ghost" className="h-10 w-10 rounded-full">
+                      <MoreVertical className="h-5 w-5" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="rounded-xl">
+                    <DropdownMenuItem onClick={() => setIsEditDialogOpen(true)} className="flex gap-2 cursor-pointer">
+                      <Pencil className="h-4 w-4" /> Edit Question
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={handleDelete} className="flex gap-2 text-destructive cursor-pointer">
+                      <Trash2 className="h-4 w-4" /> Delete Question
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </div>
           </div>
 
@@ -114,7 +162,7 @@ export function QuestionDetail({ id }: { id: string }) {
                 <ChevronUp className="h-8 w-8 text-muted-foreground group-hover:text-primary" />
               </Button>
               <div className="bg-secondary/30 w-14 py-2 rounded-xl text-center">
-                <span className="text-xl font-bold">{question.upvoteCount - question.downvoteCount}</span>
+                <span className="text-xl font-bold">{(question.upvoteCount || 0) - (question.downvoteCount || 0)}</span>
               </div>
               <Button 
                 variant="outline" 
@@ -143,6 +191,12 @@ export function QuestionDetail({ id }: { id: string }) {
           </div>
         </CardContent>
       </Card>
+
+      <EditQuestionDialog 
+        question={question} 
+        open={isEditDialogOpen} 
+        onOpenChange={setIsEditDialogOpen} 
+      />
 
       <div className="flex items-center gap-3 p-4 bg-accent/5 border border-accent/10 rounded-2xl text-accent">
         <AlertCircle className="h-5 w-5 flex-shrink-0" />
