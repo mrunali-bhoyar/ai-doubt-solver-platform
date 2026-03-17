@@ -1,13 +1,7 @@
+
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    /**
-     * SMARTDOUBT AI - SECURITY RULES
-     * 
-     * PUBLIC READ: Questions, Answers, Comments, Users, Categories, Tags, Badges.
-     * PRIVATE WRITE: Only owners can create/edit/delete their own data.
-     */
 
     function isSignedIn() {
       return request.auth != null;
@@ -17,7 +11,10 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == userId;
     }
 
-    // --- USERS ---
+    function isTeacher() {
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'teacher';
+    }
+
     match /users/{userId} {
       allow get, list: if true;
       allow create: if isSignedIn() && request.auth.uid == userId;
@@ -30,38 +27,35 @@ service cloud.firestore {
       }
     }
 
-    // --- QUESTIONS ---
     match /questions/{questionId} {
       allow get, list: if true;
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn();
       allow update, delete: if isOwner(resource.data.userId);
     }
 
-    // --- ANSWERS ---
     match /answers/{answerId} {
       allow get, list: if true;
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if isSignedIn() && (isOwner(resource.data.userId) || request.auth.uid == resource.data.questionOwnerId);
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && (
+        isOwner(resource.data.userId) || 
+        request.auth.uid == resource.data.questionOwnerId ||
+        (isTeacher() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isTrusted', 'verifiedBy']))
+      );
       allow delete: if isOwner(resource.data.userId);
     }
 
-    // --- COMMENTS ---
     match /comments/{commentId} {
       allow get, list: if true;
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn();
       allow update, delete: if isOwner(resource.data.userId);
     }
 
-    // --- VOTES ---
     match /votes/{voteId} {
-      // allow get if the vote belongs to the user
       allow get: if isSignedIn() && voteId.startsWith(request.auth.uid);
-      // allow list for the user's own votes if needed
-      allow list: if isSignedIn() && request.query.limit <= 100;
+      allow list: if isSignedIn();
       allow create, update, delete: if isSignedIn() && request.resource.data.userId == request.auth.uid;
     }
 
-    // --- METADATA ---
     match /categories/{id} { allow read: if true; }
     match /tags/{id} { allow read: if true; }
     match /badges/{id} { allow read: if true; }

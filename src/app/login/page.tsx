@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -16,7 +17,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { BrainCircuit, Github, Chrome, Loader2 } from 'lucide-react';
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { BrainCircuit, Chrome, Loader2, GraduationCap, User as UserIcon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 export default function LoginPage() {
@@ -30,6 +32,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [role, setRole] = useState<'student' | 'teacher'>('student');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -38,15 +41,16 @@ export default function LoginPage() {
     }
   }, [user, isUserLoading, router]);
 
-  const syncUserToFirestore = async (user: any, displayName?: string) => {
+  const syncUserToFirestore = async (user: any, displayName?: string, chosenRole?: string) => {
     const userRef = doc(db, 'users', user.uid);
     const userSnap = await getDoc(userRef);
 
     if (!userSnap.exists()) {
       await setDoc(userRef, {
         id: user.uid,
-        name: displayName || user.displayName || 'Anonymous Student',
+        name: displayName || user.displayName || 'Anonymous User',
         email: user.email,
+        role: chosenRole || 'student',
         photoURL: user.photoURL || `https://picsum.photos/seed/${user.uid}/100/100`,
         points: 0,
         badgeIds: [],
@@ -65,7 +69,7 @@ export default function LoginPage() {
       } else {
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         await updateProfile(userCredential.user, { displayName: name });
-        await syncUserToFirestore(userCredential.user, name);
+        await syncUserToFirestore(userCredential.user, name, role);
       }
       router.push('/');
     } catch (error: any) {
@@ -84,7 +88,7 @@ export default function LoginPage() {
     try {
       const provider = new GoogleAuthProvider();
       const result = await signInWithPopup(auth, provider);
-      await syncUserToFirestore(result.user);
+      await syncUserToFirestore(result.user, result.user.displayName || '', 'student');
       router.push('/');
     } catch (error: any) {
       toast({
@@ -115,7 +119,7 @@ export default function LoginPage() {
             </div>
           </div>
           <h1 className="text-3xl font-headline font-bold text-primary">SmartDoubt AI</h1>
-          <p className="text-muted-foreground">Master your academic journey with AI</p>
+          <p className="text-muted-foreground">Expert solutions for every academic challenge</p>
         </div>
 
         <Card className="border-none shadow-2xl rounded-[2.5rem] overflow-hidden">
@@ -124,30 +128,53 @@ export default function LoginPage() {
               {isLogin ? 'Welcome Back' : 'Create Account'}
             </CardTitle>
             <CardDescription>
-              {isLogin ? 'Enter your credentials to access your doubts' : 'Join thousands of students solving doubts together'}
+              {isLogin ? 'Enter your credentials to access your dashboard' : 'Join our professional academic community'}
             </CardDescription>
           </CardHeader>
           <CardContent className="p-8 pt-4 space-y-4">
             <form onSubmit={handleEmailAuth} className="space-y-4">
               {!isLogin && (
-                <div className="space-y-2">
-                  <Label htmlFor="name">Full Name</Label>
-                  <Input 
-                    id="name" 
-                    placeholder="Alex Johnson" 
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    required 
-                    className="rounded-xl h-12"
-                  />
-                </div>
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="name">Full Name</Label>
+                    <Input 
+                      id="name" 
+                      placeholder="Alex Johnson" 
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      required 
+                      className="rounded-xl h-12"
+                    />
+                  </div>
+                  <div className="space-y-3 p-4 bg-secondary/20 rounded-2xl border border-border">
+                    <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Joining as</Label>
+                    <RadioGroup 
+                      defaultValue="student" 
+                      onValueChange={(val) => setRole(val as 'student' | 'teacher')}
+                      className="flex gap-4"
+                    >
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="student" id="student" />
+                        <Label htmlFor="student" className="flex items-center gap-1.5 cursor-pointer">
+                          <UserIcon className="h-3.5 w-3.5" /> Student
+                        </Label>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="teacher" id="teacher" />
+                        <Label htmlFor="teacher" className="flex items-center gap-1.5 cursor-pointer">
+                          <GraduationCap className="h-3.5 w-3.5 text-primary" /> Teacher
+                        </Label>
+                      </div>
+                    </RadioGroup>
+                  </div>
+                </>
               )}
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
                 <Input 
                   id="email" 
                   type="email" 
-                  placeholder="m@example.com" 
+                  placeholder="m@school.edu" 
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required 
@@ -166,7 +193,7 @@ export default function LoginPage() {
                 />
               </div>
               <Button type="submit" className="w-full h-12 rounded-xl font-bold text-lg" disabled={loading}>
-                {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : (isLogin ? 'Sign In' : 'Sign Up')}
+                {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : (isLogin ? 'Sign In' : 'Get Started')}
               </Button>
             </form>
 
@@ -189,7 +216,7 @@ export default function LoginPage() {
               onClick={() => setIsLogin(!isLogin)}
               className="text-sm text-primary font-bold hover:underline"
             >
-              {isLogin ? "Don't have an account? Sign Up" : "Already have an account? Sign In"}
+              {isLogin ? "New to SmartDoubt? Create account" : "Already have an account? Sign In"}
             </button>
           </CardFooter>
         </Card>

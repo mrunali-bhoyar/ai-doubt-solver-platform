@@ -1,588 +1,83 @@
+
 {
   "entities": {
     "User": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "User",
       "type": "object",
-      "description": "Represents a user account on the SmartDoubt AI platform, including profile information and gamification data.",
+      "description": "Represents a user account, including profile, role, and gamification data.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the User entity (Firebase User UID)."
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "photoURL": { "type": "string", "format": "uri" },
+        "role": { 
+          "type": "string", 
+          "enum": ["student", "teacher"],
+          "description": "The user's role on the platform."
         },
-        "name": {
-          "type": "string",
-          "description": "The user's display name."
-        },
-        "email": {
-          "type": "string",
-          "description": "The user's email address.",
-          "format": "email"
-        },
-        "photoURL": {
-          "type": "string",
-          "description": "URL to the user's profile picture.",
-          "format": "uri"
-        },
-        "points": {
-          "type": "number",
-          "description": "Total gamification points accumulated by the user."
-        },
-        "badgeIds": {
-          "type": "array",
-          "description": "References to Badges earned by the user. (Relationship: Badge N:N User)",
-          "items": {
-            "type": "string"
-          }
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp when the user account was created.",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Timestamp when the user account was last updated.",
-          "format": "date-time"
-        }
+        "points": { "type": "number" },
+        "badgeIds": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "id",
-        "name",
-        "email",
-        "points",
-        "createdAt"
-      ]
-    },
-    "Badge": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Badge",
-      "type": "object",
-      "description": "Represents a gamification badge that users can earn based on their activity and points.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Badge entity."
-        },
-        "name": {
-          "type": "string",
-          "description": "The name of the badge (e.g., 'Beginner', 'Expert', 'Top Helper')."
-        },
-        "description": {
-          "type": "string",
-          "description": "A brief description of the badge and how it's earned."
-        },
-        "iconURL": {
-          "type": "string",
-          "description": "URL to an icon representing the badge.",
-          "format": "uri"
-        },
-        "minPointsRequired": {
-          "type": "number",
-          "description": "The minimum number of points required to earn this badge."
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "description"
-      ]
-    },
-    "Question": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Question",
-      "type": "object",
-      "description": "Represents an academic question asked by a user, including its content, categorization, and status.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Question entity."
-        },
-        "title": {
-          "type": "string",
-          "description": "The concise title of the question."
-        },
-        "description": {
-          "type": "string",
-          "description": "The detailed description or body of the question."
-        },
-        "imageURLs": {
-          "type": "array",
-          "description": "An array of URLs to images uploaded with the question.",
-          "items": {
-            "type": "string"
-          }
-        },
-        "categoryId": {
-          "type": "string",
-          "description": "Reference to the Category this question belongs to. (Relationship: Category 1:N Question)"
-        },
-        "tagIds": {
-          "type": "array",
-          "description": "References to Tags associated with this question. (Relationship: Tag N:N Question)",
-          "items": {
-            "type": "string"
-          }
-        },
-        "userId": {
-          "type": "string",
-          "description": "Reference to the User who asked this question. (Relationship: User 1:N Question)"
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp when the question was created.",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Timestamp when the question was last updated.",
-          "format": "date-time"
-        },
-        "viewCount": {
-          "type": "number",
-          "description": "The number of times this question has been viewed."
-        },
-        "upvoteCount": {
-          "type": "number",
-          "description": "The total number of upvotes received for this question."
-        },
-        "downvoteCount": {
-          "type": "number",
-          "description": "The total number of downvotes received for this question."
-        },
-        "answerCount": {
-          "type": "number",
-          "description": "The total number of answers submitted for this question."
-        },
-        "isSolved": {
-          "type": "boolean",
-          "description": "Indicates whether the question has a 'Best Answer' marked."
-        },
-        "bestAnswerId": {
-          "type": "string",
-          "description": "Reference to the Answer marked as the 'Best Answer' for this question. (Relationship: Question 1:1 Answer)"
-        }
-      },
-      "required": [
-        "id",
-        "title",
-        "description",
-        "categoryId",
-        "userId",
-        "createdAt",
-        "viewCount",
-        "upvoteCount",
-        "downvoteCount",
-        "answerCount",
-        "isSolved"
-      ]
-    },
-    "Category": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Category",
-      "type": "object",
-      "description": "Represents a subject category for questions (e.g., Math, Physics, Coding).",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Category entity."
-        },
-        "name": {
-          "type": "string",
-          "description": "The name of the category (e.g., 'Mathematics', 'Computer Science')."
-        },
-        "description": {
-          "type": "string",
-          "description": "A brief description of the category."
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "description"
-      ]
-    },
-    "Tag": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Tag",
-      "type": "object",
-      "description": "Represents a specific tag that can be applied to questions for better organization and searchability (e.g., #algebra, #java).",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Tag entity."
-        },
-        "name": {
-          "type": "string",
-          "description": "The name of the tag (e.g., 'algebra', 'javascript')."
-        },
-        "description": {
-          "type": "string",
-          "description": "A brief description of the tag."
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "description"
-      ]
+      "required": ["id", "name", "email", "role", "points", "createdAt"]
     },
     "Answer": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Answer",
       "type": "object",
-      "description": "Represents an answer submitted for a specific question, either by a user or generated by AI.",
+      "description": "An answer to a doubt, with verification status.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Answer entity."
-        },
-        "questionId": {
-          "type": "string",
-          "description": "Reference to the Question this answer belongs to. (Relationship: Question 1:N Answer)"
-        },
-        "userId": {
-          "type": "string",
-          "description": "Reference to the User who provided this answer. (Relationship: User 1:N Answer)"
-        },
-        "content": {
-          "type": "string",
-          "description": "The textual content of the answer, potentially including step-by-step explanations."
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp when the answer was created.",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Timestamp when the answer was last updated.",
-          "format": "date-time"
-        },
-        "upvoteCount": {
-          "type": "number",
-          "description": "The total number of upvotes received for this answer."
-        },
-        "downvoteCount": {
-          "type": "number",
-          "description": "The total number of downvotes received for this answer."
-        },
-        "isBestAnswer": {
+        "id": { "type": "string" },
+        "questionId": { "type": "string" },
+        "userId": { "type": "string" },
+        "content": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "isBestAnswer": { "type": "boolean" },
+        "isAIGenerated": { "type": "boolean" },
+        "isTrusted": { 
           "type": "boolean",
-          "description": "Indicates if this answer has been marked as the 'Best Answer' by the question owner."
+          "description": "Whether a teacher has verified this answer."
         },
-        "isAIGenerated": {
-          "type": "boolean",
-          "description": "Indicates if this answer was generated by the AI chatbot."
-        },
-        "aiPromptUsed": {
-          "type": "string",
-          "description": "The prompt or query sent to the AI model to generate this answer (optional, for debugging/analytics)."
-        }
+        "verifiedBy": { "type": "string", "description": "UID of the teacher who verified the answer." }
       },
-      "required": [
-        "id",
-        "questionId",
-        "userId",
-        "content",
-        "createdAt",
-        "upvoteCount",
-        "downvoteCount",
-        "isBestAnswer",
-        "isAIGenerated"
-      ]
+      "required": ["id", "questionId", "userId", "content", "createdAt"]
     },
-    "Comment": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Comment",
+    "Badge": {
+      "title": "Badge",
       "type": "object",
-      "description": "Represents a comment made on a specific answer.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Comment entity."
-        },
-        "answerId": {
-          "type": "string",
-          "description": "Reference to the Answer this comment belongs to. (Relationship: Answer 1:N Comment)"
-        },
-        "userId": {
-          "type": "string",
-          "description": "Reference to the User who made this comment. (Relationship: User 1:N Comment)"
-        },
-        "content": {
-          "type": "string",
-          "description": "The textual content of the comment."
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp when the comment was created.",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Timestamp when the comment was last updated.",
-          "format": "date-time"
-        }
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" }
       },
-      "required": [
-        "id",
-        "answerId",
-        "userId",
-        "content",
-        "createdAt"
-      ]
+      "required": ["id", "name"]
     },
-    "Vote": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Vote",
+    "Question": {
+      "title": "Question",
       "type": "object",
-      "description": "Tracks a specific upvote or downvote made by a user on a question or an answer to prevent duplicate voting.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Vote entity."
-        },
-        "userId": {
-          "type": "string",
-          "description": "Reference to the User who cast this vote. (Relationship: User 1:N Vote)"
-        },
-        "entityId": {
-          "type": "string",
-          "description": "Reference to the ID of the entity (Question or Answer) that was voted on. (Relationship: Question/Answer 1:N Vote)"
-        },
-        "entityType": {
-          "type": "string",
-          "description": "The type of entity that was voted on (e.g., 'Question' or 'Answer')."
-        },
-        "voteType": {
-          "type": "string",
-          "description": "The type of vote cast ('upvote' or 'downvote')."
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp when the vote was cast.",
-          "format": "date-time"
-        }
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "userId": { "type": "string" },
+        "categoryId": { "type": "string" }
       },
-      "required": [
-        "id",
-        "userId",
-        "entityId",
-        "entityType",
-        "voteType",
-        "createdAt"
-      ]
-    },
-    "Notification": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Notification",
-      "type": "object",
-      "description": "Represents a notification for a user about activity relevant to them.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Notification entity."
-        },
-        "userId": {
-          "type": "string",
-          "description": "Reference to the User who is the recipient of this notification. (Relationship: User 1:N Notification)"
-        },
-        "type": {
-          "type": "string",
-          "description": "The type of notification (e.g., 'answerPosted', 'answerUpvoted', 'bestAnswerMarked')."
-        },
-        "sourceEntityId": {
-          "type": "string",
-          "description": "Reference to the ID of the entity that triggered the notification (e.g., Answer ID, Question ID)."
-        },
-        "sourceEntityType": {
-          "type": "string",
-          "description": "The type of entity that triggered the notification (e.g., 'Answer', 'Question', 'Comment')."
-        },
-        "message": {
-          "type": "string",
-          "description": "A concise, user-friendly message for the notification."
-        },
-        "isRead": {
-          "type": "boolean",
-          "description": "Indicates whether the user has read this notification."
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp when the notification was created.",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "id",
-        "userId",
-        "type",
-        "sourceEntityId",
-        "sourceEntityType",
-        "message",
-        "isRead",
-        "createdAt"
-      ]
+      "required": ["id", "title", "userId", "categoryId"]
     }
   },
   "auth": {
-    "providers": [
-      "password",
-      "anonymous"
-    ]
+    "providers": ["password", "google"]
   },
   "firestore": {
-    "structure": [
-      {
-        "path": "/users/{userId}",
-        "definition": {
-          "entityName": "User",
-          "schema": {
-            "$ref": "#/backend/entities/User"
-          },
-          "description": "Stores user profile information, including gamification points and badges. Read/write for authenticated users on their own document, public read for aggregated data like leaderboards (e.g., name, photoURL, points).",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique Firebase Authentication UID of the user."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/users/{userId}/notifications/{notificationId}",
-        "definition": {
-          "entityName": "Notification",
-          "schema": {
-            "$ref": "#/backend/entities/Notification"
-          },
-          "description": "Stores notifications specific to a user. Access is restricted to the owner of the user document. This path structure provides Authorization Independence for notifications, as the owner's UID is part of the path.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique Firebase Authentication UID of the notification recipient."
-            },
-            {
-              "name": "notificationId",
-              "description": "The unique identifier for a specific notification."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/questions/{questionId}",
-        "definition": {
-          "entityName": "Question",
-          "schema": {
-            "$ref": "#/backend/entities/Question"
-          },
-          "description": "Stores all academic questions posted by users. Publicly readable, but only the owner (`userId` field in document) can edit or delete. Includes denormalized counts for votes and answers for efficient querying.",
-          "params": [
-            {
-              "name": "questionId",
-              "description": "The unique identifier for the question."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/answers/{answerId}",
-        "definition": {
-          "entityName": "Answer",
-          "schema": {
-            "$ref": "#/backend/entities/Answer"
-          },
-          "description": "Stores answers submitted for questions, including AI-generated ones. Publicly readable. Only the answer owner (`userId` field in document) can edit/delete. Crucially, marking an answer as 'best' is restricted to the question owner, necessitating the denormalized 'questionOwnerId' field for Authorization Independence.",
-          "params": [
-            {
-              "name": "answerId",
-              "description": "The unique identifier for the answer."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/comments/{commentId}",
-        "definition": {
-          "entityName": "Comment",
-          "schema": {
-            "$ref": "#/backend/entities/Comment"
-          },
-          "description": "Stores comments made on answers. Publicly readable. Only the comment owner (`userId` field in document) can edit or delete.",
-          "params": [
-            {
-              "name": "commentId",
-              "description": "The unique identifier for the comment."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/votes/{voteId}",
-        "definition": {
-          "entityName": "Vote",
-          "schema": {
-            "$ref": "#/backend/entities/Vote"
-          },
-          "description": "Records each individual vote (upvote/downvote) by a user on a question or answer. The document ID (`voteId`) is composed of `userId_entityId_entityType` to enforce unique voting and prevent duplicate votes. Writes are authenticated and checked for uniqueness; reads are primarily for rule enforcement (e.g., `exists()`) rather than public display.",
-          "params": [
-            {
-              "name": "voteId",
-              "description": "A composite identifier combining the userId, entityId, and entityType to ensure uniqueness per vote (e.g., 'user123_question456_Question')."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/categories/{categoryId}",
-        "definition": {
-          "entityName": "Category",
-          "schema": {
-            "$ref": "#/backend/entities/Category"
-          },
-          "description": "Stores predefined categories for questions (e.g., Math, Physics). This collection is publicly readable and managed by administrators.",
-          "params": [
-            {
-              "name": "categoryId",
-              "description": "The unique identifier for the category."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/tags/{tagId}",
-        "definition": {
-          "entityName": "Tag",
-          "schema": {
-            "$ref": "#/backend/entities/Tag"
-          },
-          "description": "Stores predefined tags for questions (e.g., #algebra, #java). This collection is publicly readable and managed by administrators.",
-          "params": [
-            {
-              "name": "tagId",
-              "description": "The unique identifier for the tag."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/badges/{badgeId}",
-        "definition": {
-          "entityName": "Badge",
-          "schema": {
-            "$ref": "#/backend/entities/Badge"
-          },
-          "description": "Stores definitions for gamification badges, including points required. This collection is publicly readable and managed by administrators.",
-          "params": [
-            {
-              "name": "badgeId",
-              "description": "The unique identifier for the badge."
-            }
-          ]
-        }
-      }
-    ],
-    "reasoning": "The Firestore structure for SmartDoubt AI prioritizes secure, scalable, and debuggable security rules by adhering to the core design principles and strategy mandates. \n\n**Authorization Independence (CRITICAL) and Denormalization Strategy:**\n\n1.  **Direct Ownership Fields:** For `User`, `Question`, `Answer`, `Comment`, `Vote`, and `Notification` entities, the `userId` field (or `ownerId` in the case of questions/answers) is directly stored within the document itself. This eliminates the need for `get()` calls in security rules to ascertain ownership when performing create, read, update, or delete operations on these individual documents. For instance, to edit a question, the rule simply checks `request.auth.uid == resource.data.userId` for the `/questions/{questionId}` document. This ensures atomic operations and avoids the performance and complexity overhead of cross-document reads.\n2.  **Denormalized `questionOwnerId` in `Answer`:** To enable the critical feature of 'Mark Best Answer' exclusively by the question owner without relying on `get()` calls, the `questionOwnerId` will be denormalized and stored directly within each `Answer` document. This allows security rules on the `/answers/{answerId}` collection to verify `request.auth.uid == resource.data.questionOwnerId` when an `isBestAnswer` field is modified. This is a crucial application of Authorization Independence to support a core business logic securely and efficiently.\n3.  **Path-Based Authorization for Notifications:** User-specific notifications are structured as a subcollection: `/users/{userId}/notifications/{notificationId}`. This inherently enforces that only the `userId` matching the path wildcard can read or write to their notifications, making authorization trivial (`request.auth.uid == userId`).\n\n**Support for Query-Aware Permissions (QAPs) through Structural Segregation and Membership Modeling:**\n\n1.  **Structural Segregation for Homogeneous Security:** \n    *   **Publicly Readable Collections:** `questions`, `answers`, `comments`, `categories`, `tags`, and `badges` are designed as top-level collections with public read access (after authentication for `answers` and `comments` in a realistic scenario, but for listing, it's public). This allows efficient global queries, filtering, and searching (`list` operations) without hitting security rule limitations. For example, `firestore.collection('questions').where('categoryId', '==', 'math')` is a valid and secure query, as all documents in `/questions` are intended for public visibility.\n    *   **User-Specific Private Data:** The `/users/{userId}/notifications` subcollection ensures that a user can only query their own notifications, aligning with the QAP principle that security rules should not filter results but rather enforce what can be read. A query like `firestore.collection('users').doc(userId).collection('notifications').orderBy('createdAt', 'desc')` is naturally secure.\n2.  **Membership Map (Implicit for Voting):** While not a traditional `members` map, the `votes/{voteId}` collection uses `userId` and `entityId` to enforce a unique vote per user per entity. The document ID for a vote will typically be `userId_entityId_entityType`. This structure, combined with rules that `allow create: if request.auth.uid == request.resource.data.userId && !exists(/databases/$(database)/documents/votes/$(request.resource.id))` ensures that each user can only cast one vote per question/answer, preventing duplicate voting and allowing efficient checks without complex list filters for authorization. The actual vote counts are denormalized into the `Question` and `Answer` documents for public display, again avoiding `get()` calls for displaying aggregate data."
+    "/users/{userId}": {
+      "schema": { "$ref": "#/backend/entities/User" },
+      "description": "User profiles with role support."
+    },
+    "/answers/{answerId}": {
+      "schema": { "$ref": "#/backend/entities/Answer" },
+      "description": "Answers with teacher verification fields."
+    }
   }
 }

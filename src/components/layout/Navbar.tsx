@@ -1,9 +1,11 @@
+
 "use client";
 
-import { Search, Bell, PlusCircle, BrainCircuit, LogOut, User as UserIcon, Menu } from "lucide-react";
+import { Search, Bell, PlusCircle, BrainCircuit, LogOut, User as UserIcon, Menu, GraduationCap } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -19,7 +21,7 @@ import {
 } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetHeader } from "@/components/ui/sheet";
 import Link from "next/link";
-import { useUser, useFirestore, useCollection, useAuth } from "@/firebase";
+import { useUser, useFirestore, useCollection, useAuth, useDoc } from "@/firebase";
 import { useMemoFirebase } from "@/firebase/provider";
 import { collection, query, orderBy, limit, writeBatch, doc, updateDoc } from "firebase/firestore";
 import { signOut } from "firebase/auth";
@@ -37,6 +39,9 @@ export function Navbar() {
   const router = useRouter();
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+
+  const userDocRef = useMemoFirebase(() => user ? doc(db, 'users', user.uid) : null, [db, user]);
+  const { data: profileData } = useDoc(userDocRef);
 
   const notificationsQuery = useMemoFirebase(() => {
     if (!user) return null;
@@ -183,9 +188,6 @@ export function Navbar() {
                       </div>
                     )}
                   </div>
-                  <div className="p-2 border-t text-center bg-card">
-                    <Button variant="ghost" size="sm" className="text-[11px] font-bold text-primary w-full">View All Activity</Button>
-                  </div>
                 </PopoverContent>
               </Popover>
               
@@ -203,10 +205,23 @@ export function Navbar() {
                       <AvatarImage src={user.photoURL || ''} />
                       <AvatarFallback className="rounded-2xl">{user.displayName?.[0] || 'U'}</AvatarFallback>
                     </Avatar>
+                    {profileData?.role === 'teacher' && (
+                      <div className="absolute -top-1 -right-1 bg-primary text-white p-1 rounded-full shadow-lg">
+                        <GraduationCap className="h-3 w-3" />
+                      </div>
+                    )}
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-64 p-2 rounded-2xl">
-                  <DropdownMenuLabel className="text-xs text-muted-foreground px-2 py-1.5">Account</DropdownMenuLabel>
+                  <DropdownMenuLabel className="flex flex-col gap-1 px-2 py-1.5">
+                    <span className="text-xs text-muted-foreground">Signed in as</span>
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold">{profileData?.name || user.displayName}</span>
+                      <Badge className="bg-primary/10 text-primary text-[8px] h-4 border-none font-bold px-1.5">
+                        {profileData?.role?.toUpperCase() || 'STUDENT'}
+                      </Badge>
+                    </div>
+                  </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem asChild className="rounded-lg h-10 cursor-pointer">
                     <Link href="/profile" className="flex items-center gap-2">
