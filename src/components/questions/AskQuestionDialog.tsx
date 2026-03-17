@@ -21,13 +21,14 @@ import {
 } from "@/components/ui/select";
 import { useState, useRef, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { Sparkles, Image as ImageIcon, Loader2, X, AlertCircle, CheckCircle2, Globe, Lock, Users, PlusCircle } from "lucide-react";
+import { Sparkles, Image as ImageIcon, Loader2, X, AlertCircle, CheckCircle2, Globe, Lock, Users, PlusCircle, ShieldAlert } from "lucide-react";
 import { useFirestore, useUser, useStorage, useCollection, useMemoFirebase } from "@/firebase";
 import { collection, addDoc, serverTimestamp, doc, updateDoc, increment, query, where } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useRouter, useParams } from "next/navigation";
 import Image from "next/image";
 import { checkQuestionQuality, type CheckQuestionQualityOutput } from "@/ai/flows/check-question-quality-flow";
+import { moderateContent } from "@/ai/flows/content-moderation-flow";
 import { Badge } from "@/components/ui/badge";
 import { VoiceInput } from "./VoiceInput";
 import { ImageOCRScanner } from "./ImageOCRScanner";
@@ -118,6 +119,22 @@ export function AskQuestionDialog({
 
     setLoading(true);
     try {
+      // AI Content Moderation Check
+      const moderationResult = await moderateContent({ 
+        text: `${title}\n${description}`, 
+        contentType: 'question' 
+      });
+
+      if (!moderationResult.isSafe) {
+        toast({
+          variant: "destructive",
+          title: "Content Policy Violation",
+          description: moderationResult.reason || "This content was flagged by AI as spam or abuse.",
+        });
+        setLoading(false);
+        return;
+      }
+
       const imageURLs: string[] = [];
       for (const image of images) {
         const imageRef = ref(storage, `questions/${user.uid}/${Date.now()}_${image.name}`);
@@ -314,7 +331,7 @@ export function AskQuestionDialog({
                   <p className="text-xs text-muted-foreground">Upload formulas or photos</p>
                 </div>
               </div>
-              <Input 
+              <input 
                 type="file" 
                 ref={fileInputRef} 
                 onChange={handleImageChange} 
@@ -344,6 +361,10 @@ export function AskQuestionDialog({
         </form>
 
         <DialogFooter className="gap-2">
+          <div className="flex-1 flex items-center gap-2 opacity-60">
+             <ShieldAlert className="h-3.5 w-3.5" />
+             <span className="text-[9px] font-bold uppercase">AI Moderation Enabled</span>
+          </div>
           <Button variant="ghost" className="rounded-xl h-12 font-bold" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button 
             onClick={handleSubmit} 

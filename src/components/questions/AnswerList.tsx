@@ -1,4 +1,3 @@
-
 "use client";
 
 import { 
@@ -12,7 +11,8 @@ import {
   UserCheck,
   GraduationCap,
   Award,
-  MessageCircle
+  MessageCircle,
+  ShieldAlert
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -21,12 +21,13 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { useFirestore, useUser, useCollection, useMemoFirebase, useDoc } from "@/firebase";
-import { collection, query, where, orderBy, addDoc, serverTimestamp, doc, updateDoc, increment, setDoc } from "firebase/firestore";
+import { collection, query, where, orderBy, addDoc, serverTimestamp, doc, updateDoc, increment, setDoc, getDoc } from "firebase/firestore";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
+import { moderateContent } from "@/ai/flows/content-moderation-flow";
 
 interface AnswerListProps {
   questionId: string;
@@ -58,27 +59,40 @@ function CommentSection({ answerId }: { answerId: string }) {
     if (!comment.trim()) return;
 
     setIsSubmitting(true);
-    const commentData = {
-      answerId,
-      userId: user.uid,
-      content: comment,
-      createdAt: serverTimestamp(),
-      author: {
-        name: user.displayName,
-        avatar: user.photoURL,
+    
+    // Moderation for comments
+    try {
+      const moderation = await moderateContent({ text: comment, contentType: 'answer' });
+      if (!moderation.isSafe) {
+        toast({ variant: "destructive", title: "Blocked", description: moderation.reason || "Your comment was flagged by AI." });
+        setIsSubmitting(false);
+        return;
       }
-    };
 
-    addDoc(collection(db, 'comments'), commentData)
-      .then(() => setComment(""))
-      .catch(async (e) => {
-        errorEmitter.emit('permission-error', new FirestorePermissionError({
-          path: 'comments',
-          operation: 'create',
-          requestResourceData: commentData
-        }));
-      })
-      .finally(() => setIsSubmitting(false));
+      const commentData = {
+        answerId,
+        userId: user.uid,
+        content: comment,
+        createdAt: serverTimestamp(),
+        author: {
+          name: user.displayName,
+          avatar: user.photoURL,
+        }
+      };
+
+      addDoc(collection(db, 'comments'), commentData)
+        .then(() => setComment(""))
+        .catch(async (e) => {
+          errorEmitter.emit('permission-error', new FirestorePermissionError({
+            path: 'comments',
+            operation: 'create',
+            requestResourceData: commentData
+          }));
+        })
+        .finally(() => setIsSubmitting(false));
+    } catch (e) {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -110,7 +124,7 @@ function CommentSection({ answerId }: { answerId: string }) {
           onClick={handlePostComment}
           disabled={isSubmitting || !comment.trim()}
         >
-          <Send className="h-3 w-3" />
+          {isSubmitting ? <Loader2 className="h-3 w-3 animate-spin" /> : <Send className="h-3 w-3" />}
         </Button>
       </div>
     </div>
@@ -153,7 +167,6 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
     if (targetUserId === user.uid) return;
 
     try {
-      // Find or create chat
       const chatId = user.uid < targetUserId ? `${user.uid}_${targetUserId}` : `${targetUserId}_${user.uid}`;
       const chatRef = doc(db, 'chats', chatId);
       const chatSnap = await getDoc(chatRef);
@@ -181,40 +194,57 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
     if (!newAnswer.trim()) return;
 
     setIsSubmitting(true);
-    const answerData = {
-      questionId,
-      userId: user.uid,
-      questionOwnerId,
-      content: newAnswer,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-      upvoteCount: 0,
-      downvoteCount: 0,
-      isBestAnswer: false,
-      isAIGenerated: false,
-      isOfficial: isTeacher,
-      author: {
-        name: user.displayName,
-        avatar: user.photoURL,
-        role: profileData?.role
-      }
-    };
 
-    addDoc(collection(db, 'answers'), answerData)
-      .then(async () => {
-        updateDoc(doc(db, 'users', user.uid), { points: increment(isTeacher ? 20 : 5) }).catch(() => {});
-        updateDoc(doc(db, 'questions', questionId), { answerCount: increment(1) }).catch(() => {});
-        setNewAnswer("");
-        toast({ title: isTeacher ? "Official Solution Published!" : "Answer Posted!" });
-      })
-      .catch(async (e) => {
-        errorEmitter.emit('permission-error', new FirestorePermissionError({
-          path: 'answers',
-          operation: 'create',
-          requestResourceData: answerData
-        }));
-      })
-      .finally(() => setIsSubmitting(false));
+    try {
+      // AI Content Moderation Check
+      const moderation = await moderateContent({ text: newAnswer, contentType: 'answer' });
+      if (!moderation.isSafe) {
+        toast({
+          variant: "destructive",
+          title: "Safety Flag",
+          description: moderation.reason || "Your answer violates our academic safety standards.",
+        });
+        setIsSubmitting(false);
+        return;
+      }
+
+      const answerData = {
+        questionId,
+        userId: user.uid,
+        questionOwnerId,
+        content: newAnswer,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        upvoteCount: 0,
+        downvoteCount: 0,
+        isBestAnswer: false,
+        isAIGenerated: false,
+        isOfficial: isTeacher,
+        author: {
+          name: user.displayName,
+          avatar: user.photoURL,
+          role: profileData?.role
+        }
+      };
+
+      addDoc(collection(db, 'answers'), answerData)
+        .then(async () => {
+          updateDoc(doc(db, 'users', user.uid), { points: increment(isTeacher ? 20 : 5) }).catch(() => {});
+          updateDoc(doc(db, 'questions', questionId), { answerCount: increment(1) }).catch(() => {});
+          setNewAnswer("");
+          toast({ title: isTeacher ? "Official Solution Published!" : "Answer Posted!" });
+        })
+        .catch(async (e) => {
+          errorEmitter.emit('permission-error', new FirestorePermissionError({
+            path: 'answers',
+            operation: 'create',
+            requestResourceData: answerData
+          }));
+        })
+        .finally(() => setIsSubmitting(false));
+    } catch (e) {
+      setIsSubmitting(false);
+    }
   };
 
   if (isLoading) return <div className="flex justify-center p-8"><Loader2 className="animate-spin text-primary h-8 w-8" /></div>;
@@ -304,6 +334,13 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
       <div className="space-y-4 pt-6 border-t border-border/50">
         <Card className="border-none shadow-xl rounded-[2rem] overflow-hidden bg-white">
           <CardContent className="p-6 space-y-4">
+            <div className="flex items-center justify-between">
+               <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Contribute a Solution</Label>
+               <div className="flex items-center gap-2 opacity-60">
+                  <ShieldAlert className="h-3 w-3" />
+                  <span className="text-[8px] font-bold uppercase tracking-tighter">Moderation Active</span>
+               </div>
+            </div>
             <Textarea 
               value={newAnswer}
               onChange={(e) => setNewAnswer(e.target.value)}

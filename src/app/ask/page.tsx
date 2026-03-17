@@ -16,13 +16,14 @@ import {
 } from "@/components/ui/select";
 import { useState, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { Sparkles, Loader2, Send, Image as ImageIcon, X, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Sparkles, Loader2, Send, Image as ImageIcon, X, AlertCircle, CheckCircle2, ShieldAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useFirestore, useUser, useStorage } from "@/firebase";
 import { collection, addDoc, serverTimestamp, updateDoc, doc, increment } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import Image from "next/image";
 import { checkQuestionQuality, type CheckQuestionQualityOutput } from "@/ai/flows/check-question-quality-flow";
+import { moderateContent } from "@/ai/flows/content-moderation-flow";
 import { Badge } from "@/components/ui/badge";
 import { VoiceInput } from "@/components/questions/VoiceInput";
 import { ImageOCRScanner } from "@/components/questions/ImageOCRScanner";
@@ -99,7 +100,23 @@ export default function AskQuestionPage() {
 
     setLoading(true);
     try {
-      // 1. Upload Images to Storage
+      // 1. AI Content Moderation Check
+      const moderationResult = await moderateContent({ 
+        text: `${title}\n${description}`, 
+        contentType: 'question' 
+      });
+
+      if (!moderationResult.isSafe) {
+        toast({
+          variant: "destructive",
+          title: "Content Flagged",
+          description: moderationResult.reason || "This content violates our community guidelines (Spam/Abuse/Irrelevant).",
+        });
+        setLoading(false);
+        return;
+      }
+
+      // 2. Upload Images to Storage
       const imageURLs: string[] = [];
       for (const image of images) {
         const imageRef = ref(storage, `questions/${user.uid}/${Date.now()}_${image.name}`);
@@ -108,7 +125,7 @@ export default function AskQuestionPage() {
         imageURLs.push(url);
       }
 
-      // 2. Save Question to Firestore
+      // 3. Save Question to Firestore
       const qRef = await addDoc(collection(db, 'questions'), {
         title,
         description,
@@ -129,7 +146,7 @@ export default function AskQuestionPage() {
         }
       });
 
-      // 3. Award points (+2 for asking)
+      // 4. Award points (+2 for asking)
       await updateDoc(doc(db, 'users', user.uid), {
         points: increment(2)
       });
@@ -338,6 +355,13 @@ export default function AskQuestionPage() {
                   </div>
                 </CardContent>
               </Card>
+
+              <div className="flex items-center justify-between p-4 bg-secondary/20 rounded-2xl border border-border">
+                <div className="flex items-center gap-3">
+                  <ShieldAlert className="h-5 w-5 text-primary" />
+                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">AI Moderation Active: Your content will be scanned for safety before posting.</p>
+                </div>
+              </div>
 
               <div className="flex items-center justify-end gap-4">
                 <Button 
