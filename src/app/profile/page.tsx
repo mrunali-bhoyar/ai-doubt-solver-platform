@@ -2,7 +2,7 @@
 
 import { Navbar } from "@/components/layout/Navbar";
 import { Sidebar } from "@/components/layout/Sidebar";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,13 +20,20 @@ import {
   BrainCircuit,
   MessageSquare,
   ThumbsUp,
-  Loader2
+  Loader2,
+  Sparkles,
+  TrendingUp,
+  Target,
+  Lightbulb
 } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState, useEffect } from "react";
+import { generateLearningSuggestions, type LearningSuggestionsOutput } from "@/ai/flows/generate-learning-suggestions-flow";
 
 export default function ProfilePage() {
   const { user, isUserLoading } = useUser();
   const db = useFirestore();
+  const [learningInsights, setLearningInsights] = useState<LearningSuggestionsOutput | null>(null);
+  const [loadingInsights, setLoadingInsights] = useState(false);
 
   const userDocRef = useMemoFirebase(() => user ? doc(db, 'users', user.uid) : null, [db, user]);
   const { data: profileData, isLoading: isProfileLoading } = useDoc(userDocRef);
@@ -44,7 +51,41 @@ export default function ProfilePage() {
   const { data: myQuestions } = useCollection(questionsQuery);
   const { data: myAnswers } = useCollection(answersQuery);
 
-  // Calculate total upvotes received
+  // Compute aggregated stats for AI
+  const stats = useMemo(() => {
+    if (!myQuestions) return null;
+    const catMap: Record<string, number> = {};
+    myQuestions.forEach(q => {
+      catMap[q.categoryId] = (catMap[q.categoryId] || 0) + 1;
+    });
+    
+    return {
+      userName: profileData?.name || "Student",
+      points: profileData?.points || 0,
+      questionsAsked: Object.entries(catMap).map(([category, count]) => ({ category, count })),
+      answersGiven: myAnswers?.length || 0,
+      unsolvedQuestionsCount: myQuestions.filter(q => !q.isSolved).length,
+    };
+  }, [myQuestions, myAnswers, profileData]);
+
+  // Fetch AI Insights
+  useEffect(() => {
+    const fetchInsights = async () => {
+      if (stats && stats.questionsAsked.length > 0 && !learningInsights && !loadingInsights) {
+        setLoadingInsights(true);
+        try {
+          const result = await generateLearningSuggestions(stats);
+          setLearningInsights(result);
+        } catch (error) {
+          console.error("Failed to fetch learning insights", error);
+        } finally {
+          setLoadingInsights(false);
+        }
+      }
+    };
+    fetchInsights();
+  }, [stats]);
+
   const totalUpvotes = useMemo(() => {
     const qVotes = myQuestions?.reduce((acc, q) => acc + (q.upvoteCount || 0), 0) || 0;
     const aVotes = myAnswers?.reduce((acc, a) => acc + (a.upvoteCount || 0), 0) || 0;
@@ -53,7 +94,7 @@ export default function ProfilePage() {
 
   if (isUserLoading || isProfileLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center bg-background">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
       </div>
     );
@@ -64,10 +105,10 @@ export default function ProfilePage() {
       <div className="min-h-screen flex flex-col">
         <Navbar />
         <div className="flex-1 flex items-center justify-center p-8">
-          <Card className="p-8 text-center space-y-4">
+          <Card className="p-8 text-center space-y-4 max-w-md w-full">
             <h2 className="text-2xl font-bold">Access Denied</h2>
-            <p className="text-muted-foreground">Please sign in to view your profile.</p>
-            <Button asChild><a href="/login">Sign In</a></Button>
+            <p className="text-muted-foreground">Please sign in to view your profile and learning dashboard.</p>
+            <Button asChild className="w-full rounded-xl"><a href="/login">Sign In</a></Button>
           </Card>
         </div>
       </div>
@@ -94,14 +135,16 @@ export default function ProfilePage() {
   const progress = Math.min((points / (nextLevelPoints || 1)) * 100, 100);
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col bg-[#F4F5FB]">
       <Navbar />
       <div className="flex-1 container mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
         <aside className="hidden lg:block lg:col-span-3">
           <Sidebar />
         </aside>
+        
         <main className="lg:col-span-9 space-y-8">
-          <Card className="border-none shadow-sm overflow-hidden rounded-3xl">
+          {/* Hero Header */}
+          <Card className="border-none shadow-sm overflow-hidden rounded-3xl bg-white">
             <div className="h-32 bg-gradient-to-r from-primary to-accent relative">
               <Button variant="outline" size="icon" className="absolute top-4 right-4 bg-white/20 backdrop-blur-md border-white/30 text-white hover:bg-white/30 rounded-full">
                 <Settings className="h-4 w-4" />
@@ -123,13 +166,14 @@ export default function ProfilePage() {
                   </div>
                 </div>
                 <div className="pb-2">
-                  <Button className="rounded-full px-8">Edit Profile</Button>
+                  <Button className="rounded-full px-8 bg-primary hover:bg-primary/90">Edit Profile</Button>
                 </div>
               </div>
 
+              {/* Quick Stats Grid */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mt-12">
                 {userStats.map((stat) => (
-                  <div key={stat.label} className="bg-secondary/20 p-4 rounded-2xl space-y-2 border border-border/50">
+                  <div key={stat.label} className="bg-secondary/20 p-4 rounded-2xl space-y-2 border border-border/50 transition-transform hover:scale-[1.02]">
                     <div className="p-2 bg-white rounded-xl w-fit shadow-sm">
                       <stat.icon className="h-5 w-5 text-primary" />
                     </div>
@@ -140,60 +184,183 @@ export default function ProfilePage() {
                   </div>
                 ))}
               </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-12">
-                <div className="space-y-6">
-                  <h3 className="text-xl font-headline font-bold">Reputation Journey</h3>
-                  <div className="bg-white border rounded-2xl p-6 space-y-6">
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between text-sm font-bold">
-                        <span>Current Points: {points}</span>
-                        <span className="text-primary">Level {level} {level >= 4 ? 'Expert' : 'Learner'}</span>
-                      </div>
-                      <Progress value={progress} className="h-3 rounded-full" />
-                      {level < 5 && (
-                        <p className="text-xs text-muted-foreground text-center">
-                          Earn {nextLevelPoints - points} more points to reach <strong>Level {level + 1}</strong> status.
-                        </p>
-                      )}
-                    </div>
-                    <div className="pt-4 border-t space-y-4">
-                       <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Badges Earned</h4>
-                       <div className="grid grid-cols-2 gap-3">
-                         {badges.slice(0, level).map((badge) => (
-                           <div key={badge.name} className={`${badge.bg} p-3 rounded-xl flex items-center gap-3 border border-transparent hover:border-border transition-colors group cursor-default`}>
-                             <div className={`p-2 bg-white rounded-lg shadow-sm group-hover:scale-110 transition-transform`}>
-                               <badge.icon className={`h-4 w-4 ${badge.color}`} />
-                             </div>
-                             <span className="text-[11px] font-bold text-slate-700">{badge.name}</span>
-                           </div>
-                         ))}
-                       </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-6">
-                  <h3 className="text-xl font-headline font-bold">About Me</h3>
-                  <div className="bg-white border rounded-2xl p-6 h-full">
-                    <p className="text-sm text-muted-foreground leading-relaxed">
-                      Contributing to the community by solving doubts and sharing knowledge. Every doubt solved is a step closer to mastery!
-                    </p>
-                    <div className="mt-8 space-y-4">
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Recent Activity</h4>
-                      <div className="space-y-2">
-                        {myQuestions?.slice(0, 3).map(q => (
-                          <div key={q.id} className="text-xs p-2 bg-secondary/10 rounded-lg line-clamp-1 border border-transparent hover:border-border transition-colors">
-                            Asked: {q.title}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
             </CardContent>
           </Card>
+
+          {/* Learning Insights Dashboard */}
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
+            <div className="xl:col-span-2 space-y-8">
+              <Card className="border-none shadow-xl rounded-[2.5rem] overflow-hidden bg-white">
+                <CardHeader className="bg-primary/5 p-8 border-b">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-2xl font-headline flex items-center gap-3 text-primary">
+                      <Target className="h-7 w-7" />
+                      Learning Insights
+                    </CardTitle>
+                    {loadingInsights && <Loader2 className="h-5 w-5 animate-spin text-primary" />}
+                  </div>
+                </CardHeader>
+                <CardContent className="p-8 space-y-8">
+                  {loadingInsights ? (
+                    <div className="py-12 text-center space-y-4">
+                      <BrainCircuit className="h-12 w-12 text-primary/20 mx-auto animate-pulse" />
+                      <p className="text-sm font-medium text-muted-foreground">AI is analyzing your academic performance...</p>
+                    </div>
+                  ) : learningInsights ? (
+                    <div className="space-y-8 animate-in fade-in duration-700">
+                      <div className="bg-accent/5 p-6 rounded-3xl border border-accent/10 flex gap-4 items-start">
+                        <div className="bg-accent/10 p-3 rounded-2xl">
+                          <Lightbulb className="h-6 w-6 text-accent" />
+                        </div>
+                        <div className="space-y-1">
+                          <h4 className="font-bold text-accent">Recommended Focus: {learningInsights.focusArea}</h4>
+                          <p className="text-sm text-slate-600 italic">"{learningInsights.motivationMessage}"</p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="space-y-4">
+                          <h5 className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                            <TrendingUp className="h-3 w-3" />
+                            Actionable Suggestions
+                          </h5>
+                          <div className="space-y-3">
+                            {learningInsights.suggestions.map((s, i) => (
+                              <div key={i} className="flex gap-3 text-sm p-3 bg-secondary/10 rounded-xl">
+                                <CheckCircle2 className="h-4 w-4 text-green-600 shrink-0 mt-0.5" />
+                                <span className="font-medium text-slate-700">{s}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="space-y-4">
+                          <h5 className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                            <Star className="h-3 w-3" />
+                            Core Strengths
+                          </h5>
+                          <div className="flex flex-wrap gap-2">
+                            {learningInsights.strengths.map((strength, i) => (
+                              <Badge key={i} className="bg-primary/10 text-primary hover:bg-primary/20 px-4 py-1.5 rounded-full text-xs border-none font-bold">
+                                {strength}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="py-12 text-center border-2 border-dashed rounded-3xl space-y-4">
+                      <Target className="h-12 w-12 text-muted-foreground/20 mx-auto" />
+                      <div className="space-y-1">
+                        <p className="font-bold">Not enough data yet</p>
+                        <p className="text-xs text-muted-foreground">Ask more doubts to unlock personalized AI learning insights.</p>
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Subject Mastery / Activity */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <Card className="border-none shadow-sm rounded-3xl bg-white">
+                  <CardHeader>
+                    <CardTitle className="text-lg font-headline">Recent Activity</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {myQuestions && myQuestions.length > 0 ? myQuestions.slice(0, 5).map(q => (
+                      <div key={q.id} className="flex items-center justify-between p-3 bg-secondary/10 rounded-2xl hover:bg-secondary/20 transition-colors cursor-pointer">
+                        <div className="flex items-center gap-3">
+                          <div className="h-8 w-8 bg-white rounded-lg flex items-center justify-center shadow-sm">
+                            <MessageSquare className="h-4 w-4 text-primary" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-bold line-clamp-1">{q.title}</p>
+                            <p className="text-[10px] text-muted-foreground uppercase">{q.categoryId}</p>
+                          </div>
+                        </div>
+                        {q.isSolved && <CheckCircle2 className="h-4 w-4 text-green-500" />}
+                      </div>
+                    )) : (
+                      <p className="text-xs text-muted-foreground text-center py-8">No questions asked yet.</p>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card className="border-none shadow-sm rounded-3xl bg-white">
+                  <CardHeader>
+                    <CardTitle className="text-lg font-headline">Academic Reputation</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-sm font-bold">
+                        <span>Lvl {level} {level >= 4 ? 'Expert' : 'Learner'}</span>
+                        <span className="text-primary">{points} pts</span>
+                      </div>
+                      <Progress value={progress} className="h-3 rounded-full" />
+                      <p className="text-[10px] text-muted-foreground text-center">
+                        {level < 5 ? `Earn ${nextLevelPoints - points} more pts for Level ${level + 1}` : 'Maximum Level Reached!'}
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 pt-4">
+                      {badges.slice(0, level).map((badge) => (
+                        <div key={badge.name} className={`${badge.bg} p-3 rounded-xl flex items-center gap-3 border border-transparent hover:border-border transition-colors group`}>
+                          <div className={`p-2 bg-white rounded-lg shadow-sm group-hover:scale-110 transition-transform`}>
+                            <badge.icon className={`h-4 w-4 ${badge.color}`} />
+                          </div>
+                          <span className="text-[10px] font-bold text-slate-700">{badge.name}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+
+            {/* Sidebar Stats */}
+            <div className="space-y-8">
+              <Card className="border-none shadow-xl bg-gradient-to-br from-primary to-accent text-white rounded-[2.5rem] overflow-hidden relative">
+                <BrainCircuit className="absolute -right-4 -bottom-4 h-32 w-32 text-white/10" />
+                <CardHeader>
+                  <CardTitle className="text-xs font-bold uppercase tracking-widest opacity-80">Community Impact</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="text-center py-4">
+                    <p className="text-5xl font-headline font-bold mb-1">{(myAnswers?.length || 0)}</p>
+                    <p className="text-[10px] font-bold uppercase tracking-widest opacity-80">Doubts Solved</p>
+                  </div>
+                  <div className="space-y-4 pt-4 border-t border-white/10">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="opacity-80">Upvote Rate</span>
+                      <span className="font-bold">+{totalUpvotes}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="opacity-80">Helpfulness Rank</span>
+                      <span className="font-bold">Top 15%</span>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border-none shadow-sm rounded-3xl bg-white">
+                <CardHeader>
+                  <CardTitle className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Expertise Areas</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {stats && stats.questionsAsked.length > 0 ? stats.questionsAsked.sort((a, b) => b.count - a.count).map(s => (
+                    <div key={s.category} className="space-y-1.5">
+                      <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-tight">
+                        <span>{s.category}</span>
+                        <span className="text-muted-foreground">{s.count} Doubts</span>
+                      </div>
+                      <Progress value={(s.count / (myQuestions?.length || 1)) * 100} className="h-1.5 bg-secondary" />
+                    </div>
+                  )) : (
+                    <p className="text-xs text-muted-foreground text-center py-4 italic">Categorizing your data...</p>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </div>
         </main>
       </div>
     </div>
