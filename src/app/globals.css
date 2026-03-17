@@ -25,6 +25,28 @@
     --ring: 240 60% 50%;
     --radius: 1rem;
   }
+
+  .dark {
+    --background: 240 20% 10%;
+    --foreground: 0 0% 98%;
+    --card: 240 20% 13%;
+    --card-foreground: 0 0% 98%;
+    --popover: 240 20% 13%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 240 70% 70%;
+    --primary-foreground: 240 20% 10%;
+    --secondary: 240 10% 20%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 240 10% 20%;
+    --muted-foreground: 240 5% 65%;
+    --accent: 217 100% 70%;
+    --accent-foreground: 240 20% 10%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 240 10% 20%;
+    --input: 240 10% 20%;
+    --ring: 240 70% 70%;
+  }
 }
 
 @layer base {
@@ -40,4 +62,19 @@
   code, pre {
     @apply font-code;
   }
+}
+
+/* Custom scrollbar for dark mode */
+.dark ::-webkit-scrollbar {
+  width: 10px;
+}
+.dark ::-webkit-scrollbar-track {
+  background: hsl(var(--background));
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: hsl(var(--secondary));
+  border-radius: 5px;
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground));
 }

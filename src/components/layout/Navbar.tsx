@@ -1,7 +1,6 @@
-
 "use client";
 
-import { Search, Bell, PlusCircle, BrainCircuit, LogOut, User as UserIcon, Check } from "lucide-react";
+import { Search, Bell, PlusCircle, BrainCircuit, LogOut, User as UserIcon, Menu } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -18,6 +17,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetHeader } from "@/components/ui/sheet";
 import Link from "next/link";
 import { useUser, useFirestore, useCollection, useAuth } from "@/firebase";
 import { useMemoFirebase } from "@/firebase/provider";
@@ -27,6 +27,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
+import { ThemeToggle } from "./ThemeToggle";
+import { Sidebar } from "./Sidebar";
 
 export function Navbar() {
   const { user } = useUser();
@@ -93,29 +95,50 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur-md supports-[backdrop-filter]:bg-background/80">
-      <div className="container mx-auto px-4 h-20 flex items-center justify-between gap-8">
+      <div className="container mx-auto px-4 h-20 flex items-center justify-between gap-4 md:gap-8">
         <div className="flex items-center gap-2">
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon" className="lg:hidden rounded-xl h-11 w-11">
+                <Menu className="h-6 w-6" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="p-0 border-r-0 w-72">
+              <SheetHeader className="p-6 border-b">
+                <SheetTitle className="text-left flex items-center gap-2">
+                  <BrainCircuit className="h-6 w-6 text-primary" />
+                  SmartDoubt Menu
+                </SheetTitle>
+              </SheetHeader>
+              <div className="p-4 overflow-y-auto h-full">
+                <Sidebar />
+              </div>
+            </SheetContent>
+          </Sheet>
+
           <Link href="/" className="flex items-center gap-2 group">
             <div className="bg-primary p-2 rounded-xl group-hover:rotate-12 transition-transform shadow-lg shadow-primary/20">
               <BrainCircuit className="h-7 w-7 text-primary-foreground" />
             </div>
-            <span className="font-headline font-bold text-2xl tracking-tight text-primary hidden lg:inline-block">
-              SmartDoubt AI
+            <span className="font-headline font-bold text-2xl tracking-tight text-primary hidden sm:inline-block">
+              SmartDoubt
             </span>
           </Link>
         </div>
 
-        <form onSubmit={handleSearch} className="flex-1 max-w-2xl relative group hidden sm:block">
+        <form onSubmit={handleSearch} className="flex-1 max-w-2xl relative group hidden md:block">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
           <Input 
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search for questions, topics, or subjects..." 
-            className="w-full pl-12 bg-white/50 border-border/50 focus:bg-white focus:ring-4 focus:ring-primary/10 transition-all rounded-2xl h-12 text-sm font-medium"
+            className="w-full pl-12 bg-secondary/30 border-border/50 focus:bg-background focus:ring-4 focus:ring-primary/10 transition-all rounded-2xl h-12 text-sm font-medium"
           />
         </form>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 md:gap-4">
+          <ThemeToggle />
+          
           {user ? (
             <>
               <Popover open={isNotificationsOpen} onOpenChange={(open) => {
@@ -126,11 +149,11 @@ export function Navbar() {
                   <Button variant="ghost" size="icon" className="relative h-11 w-11 rounded-xl bg-secondary/50 hover:bg-secondary">
                     <Bell className="h-5 w-5" />
                     {notifications && notifications.some(n => !n.isRead) && (
-                      <span className="absolute top-3 right-3 h-2.5 w-2.5 bg-destructive rounded-full border-2 border-white" />
+                      <span className="absolute top-3 right-3 h-2.5 w-2.5 bg-destructive rounded-full border-2 border-white dark:border-card" />
                     )}
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-80 p-0 rounded-2xl overflow-hidden" align="end">
+                <PopoverContent className="w-80 p-0 rounded-2xl overflow-hidden shadow-2xl" align="end">
                   <div className="bg-primary p-4 flex items-center justify-between">
                     <h4 className="text-sm font-bold text-white">Notifications</h4>
                     {notifications && notifications.some(n => !n.isRead) && (
@@ -139,7 +162,7 @@ export function Navbar() {
                       </Button>
                     )}
                   </div>
-                  <div className="divide-y max-h-80 overflow-y-auto">
+                  <div className="divide-y max-h-80 overflow-y-auto bg-card">
                     {notifications && notifications.length > 0 ? (
                       notifications.map(n => (
                         <div 
@@ -160,22 +183,22 @@ export function Navbar() {
                       </div>
                     )}
                   </div>
-                  <div className="p-2 border-t text-center">
+                  <div className="p-2 border-t text-center bg-card">
                     <Button variant="ghost" size="sm" className="text-[11px] font-bold text-primary w-full">View All Activity</Button>
                   </div>
                 </PopoverContent>
               </Popover>
               
-              <Link href="/ask">
-                <Button className="hidden md:flex gap-2 rounded-xl h-12 px-6 bg-accent hover:bg-accent/90 shadow-lg shadow-accent/20 font-bold border-none transition-transform active:scale-95">
+              <Link href="/ask" className="hidden md:block">
+                <Button className="flex gap-2 rounded-xl h-12 px-6 bg-accent hover:bg-accent/90 shadow-lg shadow-accent/20 font-bold border-none transition-transform active:scale-95 text-white">
                   <PlusCircle className="h-4 w-4" />
-                  Ask Question
+                  Ask Doubt
                 </Button>
               </Link>
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="relative h-12 w-12 rounded-2xl p-0 border-2 border-white shadow-md hover:scale-105 transition-transform">
+                  <Button variant="ghost" className="relative h-12 w-12 rounded-2xl p-0 border-2 border-white dark:border-border shadow-md hover:scale-105 transition-transform">
                     <Avatar className="h-full w-full rounded-2xl">
                       <AvatarImage src={user.photoURL || ''} />
                       <AvatarFallback className="rounded-2xl">{user.displayName?.[0] || 'U'}</AvatarFallback>
@@ -183,7 +206,7 @@ export function Navbar() {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-64 p-2 rounded-2xl">
-                  <DropdownMenuLabel className="text-xs text-muted-foreground">Account</DropdownMenuLabel>
+                  <DropdownMenuLabel className="text-xs text-muted-foreground px-2 py-1.5">Account</DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem asChild className="rounded-lg h-10 cursor-pointer">
                     <Link href="/profile" className="flex items-center gap-2">
@@ -201,7 +224,7 @@ export function Navbar() {
             </>
           ) : (
             <Link href="/login">
-              <Button className="rounded-xl font-bold h-12 px-8">Sign In</Button>
+              <Button className="rounded-xl font-bold h-12 px-8 bg-primary hover:bg-primary/90 text-white">Sign In</Button>
             </Link>
           )}
         </div>
