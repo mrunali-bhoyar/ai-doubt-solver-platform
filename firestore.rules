@@ -11,8 +11,16 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == userId;
     }
 
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
     function isTeacher() {
-      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'teacher';
+      return isSignedIn() && getUserData().role == 'teacher';
+    }
+
+    function isAdmin() {
+      return isSignedIn() && getUserData().role == 'admin';
     }
 
     function isGroupMember(groupId) {
@@ -20,9 +28,9 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow get, list: if true;
+      allow get, list: if isSignedIn();
       allow create: if isSignedIn() && request.auth.uid == userId;
-      allow update: if isOwner(userId);
+      allow update: if isOwner(userId) || isAdmin();
       
       match /notifications/{notificationId} {
         allow read: if isOwner(userId);
@@ -35,30 +43,31 @@ service cloud.firestore {
       allow get: if isSignedIn();
       allow list: if isSignedIn();
       allow create: if isSignedIn();
-      allow update: if isGroupMember(groupId);
+      allow update: if isGroupMember(groupId) || isAdmin();
     }
 
     match /questions/{questionId} {
       allow get, list: if true;
       allow create: if isSignedIn();
-      allow update, delete: if isOwner(resource.data.userId);
+      allow update, delete: if isOwner(resource.data.userId) || isAdmin();
     }
 
     match /answers/{answerId} {
-      allow get, list: if isSignedIn();
+      allow get, list: if true;
       allow create: if isSignedIn();
       allow update: if isSignedIn() && (
         isOwner(resource.data.userId) || 
         request.auth.uid == resource.data.questionOwnerId ||
-        (isTeacher() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isTrusted', 'verifiedBy']))
+        (isTeacher() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isTrusted', 'verifiedBy'])) ||
+        isAdmin()
       );
-      allow delete: if isOwner(resource.data.userId);
+      allow delete: if isOwner(resource.data.userId) || isAdmin();
     }
 
     match /comments/{commentId} {
       allow get, list: if true;
       allow create: if isSignedIn();
-      allow update, delete: if isOwner(resource.data.userId);
+      allow update, delete: if isOwner(resource.data.userId) || isAdmin();
     }
 
     match /votes/{voteId} {

@@ -13,7 +13,7 @@
         "photoURL": { "type": "string", "format": "uri" },
         "role": { 
           "type": "string", 
-          "enum": ["student", "teacher"],
+          "enum": ["student", "teacher", "admin"],
           "description": "The user's role on the platform."
         },
         "points": { "type": "number" },

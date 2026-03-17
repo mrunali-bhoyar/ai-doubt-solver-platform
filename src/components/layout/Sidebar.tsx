@@ -1,3 +1,4 @@
+
 "use client";
 
 import { 
@@ -16,7 +17,9 @@ import {
   Users,
   ChevronRight,
   MessageCircle,
-  Calendar
+  Calendar,
+  BarChart3,
+  Settings
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -61,10 +64,13 @@ export function Sidebar() {
 
   const points = profileData?.points || 0;
   const isTeacher = profileData?.role === 'teacher';
+  const isAdmin = profileData?.role === 'admin';
   
   const level = points > 1000 ? 5 : points > 500 ? 4 : points > 200 ? 3 : points > 50 ? 2 : 1;
   const rankNames = isTeacher 
     ? ["Educator", "Verified Teacher", "Expert Tutor", "Master Educator", "Academy Lead"]
+    : isAdmin 
+    ? ["Platform Admin", "System Admin", "Master Admin", "Lead Admin", "Root Admin"]
     : ["Novice", "Learner", "Helper", "Expert Solver", "Master Solver"];
   const currentRank = rankNames[level - 1];
   
@@ -101,6 +107,23 @@ export function Sidebar() {
             </div>
             <Star className="h-3 w-3 fill-current text-yellow-500" />
           </Link>
+        )}
+        {isAdmin && (
+          <div className="pt-4 space-y-1">
+            <p className="px-4 text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground mb-2">Platform Admin</p>
+            <Link
+              href="/admin/analytics"
+              className={`flex items-center justify-between px-4 py-3.5 text-sm font-bold rounded-2xl transition-all group shadow-none hover:shadow-sm border-2 border-indigo-200 bg-indigo-50/50 hover:bg-indigo-100 ${
+                pathname === "/admin/analytics" ? 'bg-indigo-600 text-white border-indigo-600' : 'text-indigo-700'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <BarChart3 className={`h-5 w-5 ${pathname === "/admin/analytics" ? 'text-white' : 'text-indigo-600'}`} />
+                <span>Analytics</span>
+              </div>
+              <Settings className="h-3 w-3" />
+            </Link>
+          </div>
         )}
       </nav>
 
@@ -155,7 +178,7 @@ export function Sidebar() {
         <Zap className="absolute -right-4 -bottom-4 h-24 w-24 text-white/10 rotate-12" />
         <CardHeader className="pb-2">
           <CardTitle className="text-xs font-bold uppercase tracking-widest opacity-80">
-            {isTeacher ? "Academic Authority" : "Reputation Level"}
+            {isAdmin ? "Admin Authority" : isTeacher ? "Academic Authority" : "Reputation Level"}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -164,10 +187,10 @@ export function Sidebar() {
               <div className="flex items-center justify-between">
                 <div className="flex flex-col">
                   <span className="text-lg font-headline font-bold flex items-center gap-2">
-                    {isTeacher && <GraduationCap className="h-4 w-4" />}
+                    {(isTeacher || isAdmin) && <GraduationCap className="h-4 w-4" />}
                     {currentRank}
                   </span>
-                  {isTeacher && <span className="text-[10px] font-bold opacity-80 uppercase tracking-tighter">Verified Official</span>}
+                  {(isTeacher || isAdmin) && <span className="text-[10px] font-bold opacity-80 uppercase tracking-tighter">Verified Official</span>}
                 </div>
                 <span className="text-[10px] font-bold bg-white/20 px-2 py-0.5 rounded-full">Lvl {level}</span>
               </div>
