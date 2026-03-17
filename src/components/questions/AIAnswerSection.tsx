@@ -15,7 +15,9 @@ import {
   ChevronRight,
   Languages,
   Copy,
-  Check
+  Check,
+  Zap,
+  GraduationCap
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +32,7 @@ import { explainLikeIm5 } from "@/ai/flows/ai-explain-like-im-5-mode";
 import { aiAnswerSummarization } from "@/ai/flows/ai-answer-summarization.ts";
 import { generateRevisionNotes, type GenerateRevisionNotesOutput } from "@/ai/flows/generate-revision-notes-flow";
 import { translateContent } from "@/ai/flows/translate-content-flow";
+import { generateExamAnswer } from "@/ai/flows/generate-exam-answer-flow";
 import { useToast } from "@/hooks/use-toast";
 import { useFirestore, useUser } from "@/firebase";
 import { collection, addDoc, serverTimestamp, query, where, getDocs, doc, updateDoc, increment } from "firebase/firestore";
@@ -50,9 +53,8 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
   const [originalAiAnswer, setOriginalAiAnswer] = useState<string | null>(null);
   const [revisionNotes, setRevisionNotes] = useState<GenerateRevisionNotesOutput | null>(null);
   const [generating, setGenerating] = useState(false);
-  const [generatingNotes, setGeneratingNotes] = useState(false);
   const [translating, setTranslating] = useState(false);
-  const [mode, setMode] = useState<"standard" | "eli5" | "summary" | "notes">("standard");
+  const [mode, setMode] = useState<"standard" | "eli5" | "exam" | "summary" | "notes">("standard");
   const [currentLang, setCurrentLang] = useState<"english" | "hindi" | "marathi">("english");
   const [copied, setCopied] = useState(false);
   const { toast } = useToast();
@@ -72,8 +74,9 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
           const bTime = b.data().createdAt?.seconds || 0;
           return bTime - aTime;
         })[0];
-        setAiAnswer(latest.data().content);
-        setOriginalAiAnswer(latest.data().content);
+        const content = latest.data().content;
+        setAiAnswer(content);
+        setOriginalAiAnswer(content);
       }
     };
     fetchAIAnswer();
@@ -163,6 +166,32 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
     }
   };
 
+  const handleModeChange = async (newMode: "standard" | "eli5" | "exam") => {
+    if (newMode === mode || !originalAiAnswer) return;
+    
+    setGenerating(true);
+    setMode(newMode);
+    
+    try {
+      if (newMode === "standard") {
+        setAiAnswer(originalAiAnswer);
+      } else if (newMode === "eli5") {
+        const result = await explainLikeIm5({ concept: originalAiAnswer });
+        setAiAnswer(result.explanation);
+      } else if (newMode === "exam") {
+        const result = await generateExamAnswer({ originalAnswer: originalAiAnswer, subject });
+        setAiAnswer(result.examAnswer);
+      }
+      setCurrentLang("english");
+    } catch (error) {
+      toast({ variant: "destructive", title: "Transformation Failed", description: "Could not apply the requested explanation mode." });
+      setMode("standard");
+      setAiAnswer(originalAiAnswer);
+    } finally {
+      setGenerating(false);
+    }
+  };
+
   const handleCopy = () => {
     if (!aiAnswer) return;
     navigator.clipboard.writeText(aiAnswer);
@@ -216,26 +245,8 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
     printWindow.print();
   };
 
-  const handleGenerateNotes = async () => {
-    if (!aiAnswer) return;
-    setGeneratingNotes(true);
-    setMode("notes");
-    try {
-      const result = await generateRevisionNotes({ 
-        answerText: aiAnswer, 
-        title: questionText 
-      });
-      setRevisionNotes(result);
-      toast({ title: "Notes Ready!", description: "Revision notes have been generated for this solution." });
-    } catch (error) {
-      toast({ variant: "destructive", title: "Note Generation Failed", description: "Could not distill notes from this content." });
-    } finally {
-      setGeneratingNotes(false);
-    }
-  };
-
   const handleTranslate = async (lang: "english" | "hindi" | "marathi") => {
-    if (!originalAiAnswer || lang === currentLang) return;
+    if (!aiAnswer || lang === currentLang) return;
     
     if (lang === "english") {
       setAiAnswer(originalAiAnswer);
@@ -245,7 +256,7 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
 
     setTranslating(true);
     try {
-      const result = await translateContent({ text: originalAiAnswer, targetLanguage: lang });
+      const result = await translateContent({ text: aiAnswer, targetLanguage: lang });
       setAiAnswer(result.translatedText);
       setCurrentLang(lang);
       toast({ title: "Translated Successfully", description: `Viewing solution in ${lang.charAt(0).toUpperCase() + lang.slice(1)}.` });
@@ -253,38 +264,6 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
       toast({ variant: "destructive", title: "Translation Failed", description: "Could not translate this solution." });
     } finally {
       setTranslating(false);
-    }
-  };
-
-  const handleExplainSimply = async () => {
-    if (!aiAnswer) return;
-    setGenerating(true);
-    try {
-      const result = await explainLikeIm5({ concept: aiAnswer });
-      setAiAnswer(result.explanation);
-      setOriginalAiAnswer(result.explanation);
-      setMode("eli5");
-      toast({ title: "Simplicity Mode Active", description: "The answer has been simplified for better understanding." });
-    } catch (error) {
-      toast({ variant: "destructive", title: "Simplification Failed", description: "Could not simplify this specific content." });
-    } finally {
-      setGenerating(false);
-    }
-  };
-
-  const handleSummarize = async () => {
-    if (!aiAnswer) return;
-    setGenerating(true);
-    try {
-      const result = await aiAnswerSummarization({ answerText: aiAnswer });
-      setAiAnswer(result.summary);
-      setOriginalAiAnswer(result.summary);
-      setMode("summary");
-      toast({ title: "Summary Ready", description: "Viewing concise key points." });
-    } catch (error) {
-      toast({ variant: "destructive", title: "Summarization Failed", description: "Could not distill the answer content." });
-    } finally {
-      setGenerating(false);
     }
   };
 
@@ -312,9 +291,9 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
             <BrainCircuit className="h-8 w-8 text-primary absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
           </div>
           <div className="space-y-2">
-            <h4 className="font-headline font-bold text-2xl text-primary">SmartDoubt AI is Thinking...</h4>
+            <h4 className="font-headline font-bold text-2xl text-primary">SmartDoubt AI is Processing...</h4>
             <p className="text-sm text-muted-foreground max-w-sm mx-auto leading-relaxed">
-              We're analyzing academic records and crafting a verified step-by-step solution for you.
+              We're rewriting the solution to match your selected mode.
             </p>
           </div>
         </div>
@@ -322,28 +301,51 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
 
       {aiAnswer && !generating && (
         <div className="rounded-[2.5rem] border-2 border-primary/10 bg-white shadow-2xl shadow-primary/5 overflow-hidden transition-all animate-in fade-in slide-in-from-bottom-4 duration-700">
-          <div className="bg-primary p-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="bg-primary p-8 flex flex-col lg:flex-row items-center justify-between gap-6">
             <div className="flex items-center gap-4 text-white">
               <div className="bg-white/20 p-3 rounded-2xl">
                 <BrainCircuit className="h-8 w-8" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold uppercase tracking-[0.2em] opacity-80">Verified AI Solution</span>
-                  <Badge className="bg-green-500 text-white text-[8px] h-4 border-none">ACCURACY: 99%</Badge>
+                  <span className="text-xs font-bold uppercase tracking-[0.2em] opacity-80">Explain in 3 Modes</span>
+                  <Badge className="bg-green-500 text-white text-[8px] h-4 border-none">ACTIVE</Badge>
                 </div>
-                <span className="text-xl font-headline font-bold">SmartDoubt AI Engine</span>
+                <span className="text-xl font-headline font-bold">AI Response Engine</span>
               </div>
             </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2 bg-white/10 p-1 rounded-2xl backdrop-blur-md">
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={() => handleModeChange("standard")}
+                className={`rounded-xl h-10 px-4 text-[10px] font-black uppercase transition-all ${mode === 'standard' ? 'bg-white text-primary shadow-sm' : 'text-white hover:bg-white/10'}`}
+              >
+                <Zap className="h-3.5 w-3.5 mr-1.5" />
+                Normal
+              </Button>
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={() => handleModeChange("eli5")}
+                className={`rounded-xl h-10 px-4 text-[10px] font-black uppercase transition-all ${mode === 'eli5' ? 'bg-white text-primary shadow-sm' : 'text-white hover:bg-white/10'}`}
+              >
+                <BookOpen className="h-3.5 w-3.5 mr-1.5" />
+                Simple
+              </Button>
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={() => handleModeChange("exam")}
+                className={`rounded-xl h-10 px-4 text-[10px] font-black uppercase transition-all ${mode === 'exam' ? 'bg-white text-primary shadow-sm' : 'text-white hover:bg-white/10'}`}
+              >
+                <GraduationCap className="h-3.5 w-3.5 mr-1.5" />
+                Exam Ready
+              </Button>
+            </div>
+
             <div className="flex items-center gap-2">
-              <div className="flex items-center bg-white/10 rounded-xl p-1 mr-2 border border-white/20 backdrop-blur-md">
-                <Button variant="ghost" size="icon" onClick={handleCopy} className="h-8 w-8 text-white hover:bg-white/20 rounded-lg">
-                  {copied ? <Check className="h-4 w-4 text-green-400" /> : <Copy className="h-4 w-4" />}
-                </Button>
-                <Button variant="ghost" size="icon" onClick={handleDownloadFullPDF} className="h-8 w-8 text-white hover:bg-white/20 rounded-lg">
-                  <Download className="h-4 w-4" />
-                </Button>
-              </div>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="outline" className="bg-white/10 hover:bg-white/20 text-white border-white/20 backdrop-blur-md px-4 py-1.5 rounded-xl font-bold uppercase tracking-tighter gap-2">
@@ -357,118 +359,58 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
                   <DropdownMenuItem onClick={() => handleTranslate("marathi")} className="cursor-pointer font-bold text-accent">मराठी (Marathi)</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-              <Badge className="bg-white/10 hover:bg-white/20 text-white border-white/20 backdrop-blur-md px-4 py-1.5 rounded-xl font-bold uppercase tracking-tighter">
-                {mode === 'standard' ? 'Step-by-Step' : mode === 'eli5' ? 'Simplified' : mode === 'summary' ? 'Summary' : 'Notes'}
-              </Badge>
+              <div className="flex items-center bg-white/10 rounded-xl p-1 border border-white/20 backdrop-blur-md">
+                <Button variant="ghost" size="icon" onClick={handleCopy} className="h-8 w-8 text-white hover:bg-white/20 rounded-lg">
+                  {copied ? <Check className="h-4 w-4 text-green-400" /> : <Copy className="h-4 w-4" />}
+                </Button>
+                <Button variant="ghost" size="icon" onClick={handleDownloadFullPDF} className="h-8 w-8 text-white hover:bg-white/20 rounded-lg">
+                  <Download className="h-4 w-4" />
+                </Button>
+              </div>
             </div>
           </div>
           
-          <div className="p-8 space-y-8">
+          <div className="p-8 space-y-8 min-h-[300px]">
             {translating ? (
               <div className="py-20 text-center space-y-4">
                 <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto" />
                 <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">Translating Content...</p>
               </div>
-            ) : mode === 'notes' && revisionNotes ? (
-              <div className="space-y-6 animate-in fade-in slide-in-from-top-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-headline font-bold flex items-center gap-2 text-primary">
-                    <ListChecks className="h-5 w-5" />
-                    Revision Bullets
-                  </h3>
-                  <Button size="sm" variant="outline" className="rounded-full gap-2 border-primary text-primary" onClick={handleDownloadFullPDF}>
-                    <Download className="h-3.5 w-3.5" />
-                    Download PDF
-                  </Button>
-                </div>
-                <div className="grid gap-3">
-                  {revisionNotes.revisionNotes.map((note, i) => (
-                    <div key={i} className="flex gap-3 p-4 bg-secondary/10 rounded-2xl border border-transparent hover:border-primary/20 transition-all group">
-                      <ChevronRight className="h-5 w-5 text-primary shrink-0 group-hover:translate-x-1 transition-transform" />
-                      <p className="text-sm font-medium text-slate-700">{note}</p>
-                    </div>
-                  ))}
-                </div>
-                {revisionNotes.keyTerms && revisionNotes.keyTerms.length > 0 && (
-                  <div className="mt-8 space-y-4">
-                    <h3 className="text-lg font-headline font-bold text-accent">Glossary & Terms</h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {revisionNotes.keyTerms.map((term, i) => (
-                        <div key={i} className="p-4 bg-accent/5 rounded-2xl border border-accent/10">
-                          <span className="text-xs font-bold uppercase tracking-widest text-accent block mb-1">{term.term}</span>
-                          <p className="text-xs text-muted-foreground leading-relaxed">{term.definition}</p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
             ) : (
-              <div className="prose prose-blue max-w-none text-muted-foreground">
+              <div className="prose prose-blue max-w-none animate-in fade-in duration-500">
                  <div className="whitespace-pre-wrap leading-loose text-lg font-medium text-slate-700">
                     {aiAnswer}
                  </div>
               </div>
             )}
 
-            <div className="pt-8 flex flex-col xl:flex-row items-center justify-between gap-6 border-t border-slate-100">
-              <div className="flex flex-wrap items-center gap-3">
-                <Button 
-                  variant={mode === 'eli5' ? 'default' : 'outline'} 
-                  size="lg" 
-                  onClick={handleExplainSimply}
-                  disabled={generating}
-                  className={`rounded-2xl text-sm font-bold h-12 px-6 transition-all ${mode === 'eli5' ? 'bg-primary' : 'border-2 hover:bg-primary/5'}`}
-                >
-                  <BookOpen className="h-4 w-4 mr-2" />
-                  Explain Simply
-                </Button>
-                <Button 
-                  variant={mode === 'summary' ? 'default' : 'outline'} 
-                  size="lg" 
-                  onClick={handleSummarize}
-                  disabled={generating}
-                  className={`rounded-2xl text-sm font-bold h-12 px-6 transition-all ${mode === 'summary' ? 'bg-primary' : 'border-2 hover:bg-primary/5'}`}
-                >
-                  <AlertCircle className="h-4 w-4 mr-2" />
-                  Summarize
-                </Button>
-                <Button 
-                  variant={mode === 'notes' ? 'default' : 'outline'} 
-                  size="lg" 
-                  onClick={handleGenerateNotes}
-                  disabled={generating || generatingNotes}
-                  className={`rounded-2xl text-sm font-bold h-12 px-6 transition-all ${mode === 'notes' ? 'bg-primary' : 'border-2 hover:bg-primary/5'}`}
-                >
-                  <FileText className="h-4 w-4 mr-2" />
-                  Revision Notes
-                </Button>
-                <Button 
-                   variant="ghost" 
-                   size="icon" 
-                   onClick={handleGenerate} 
-                   disabled={generating}
-                   className="rounded-2xl h-12 w-12 hover:bg-primary/5 text-primary"
-                   title="Regenerate Solution"
-                >
-                   <RefreshCw className="h-5 w-5" />
-                </Button>
+            <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-6 border-t border-slate-100">
+              <div className="flex items-center gap-3">
+                <div className={`p-2 rounded-xl ${mode === 'exam' ? 'bg-amber-100 text-amber-600' : mode === 'eli5' ? 'bg-blue-100 text-blue-600' : 'bg-primary/10 text-primary'}`}>
+                  {mode === 'exam' ? <GraduationCap className="h-5 w-5" /> : mode === 'eli5' ? <BookOpen className="h-5 w-5" /> : <Zap className="h-5 w-5" />}
+                </div>
+                <div className="space-y-0.5">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground leading-none">Current Explanation Style</p>
+                  <p className="text-sm font-bold text-slate-800">
+                    {mode === 'standard' ? 'Standard Academic Breakdown' : mode === 'eli5' ? 'Simplified Analogy Mode' : 'High-Scoring Exam Structure'}
+                  </p>
+                </div>
               </div>
               
               <div className="flex items-center gap-3 bg-secondary/30 px-6 py-3 rounded-2xl border border-border">
                  <Award className="h-5 w-5 text-accent" />
-                 <span className="text-xs font-bold text-slate-600 uppercase tracking-widest">
-                   Study-Ready Verified Solution
+                 <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest">
+                   Study-Ready Mode Active
                  </span>
               </div>
             </div>
           </div>
           
           <div className="bg-slate-50 px-8 py-4 flex items-center justify-between text-[10px] text-slate-400 font-bold uppercase tracking-widest border-t">
-             <span>Resource ID: AI_{questionId.slice(-6)}</span>
+             <span>Response ID: SD_{mode.toUpperCase()}_{questionId.slice(-4)}</span>
              <span className="flex items-center gap-2">
                <Sparkles className="h-3 w-3 text-primary" /> 
-               Auto-Export & Notes Generator Active
+               Multi-Mode Explainer Active
              </span>
           </div>
         </div>
