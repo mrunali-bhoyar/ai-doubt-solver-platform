@@ -15,6 +15,10 @@ service cloud.firestore {
       return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'teacher';
     }
 
+    function isGroupMember(groupId) {
+      return isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds;
+    }
+
     match /users/{userId} {
       allow get, list: if true;
       allow create: if isSignedIn() && request.auth.uid == userId;
@@ -27,14 +31,24 @@ service cloud.firestore {
       }
     }
 
+    match /groups/{groupId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isGroupMember(groupId);
+    }
+
     match /questions/{questionId} {
-      allow get, list: if true;
+      allow get, list: if (
+        (resource == null || !('groupId' in resource.data) || resource.data.groupId == null) || 
+        (isSignedIn() && isGroupMember(resource.data.groupId))
+      );
       allow create: if isSignedIn();
       allow update, delete: if isOwner(resource.data.userId);
     }
 
     match /answers/{answerId} {
-      allow get, list: if true;
+      allow get, list: if true; // Inherit question visibility check in app
       allow create: if isSignedIn();
       allow update: if isSignedIn() && (
         isOwner(resource.data.userId) || 
@@ -57,7 +71,6 @@ service cloud.firestore {
     }
 
     match /categories/{id} { allow read: if true; }
-    match /tags/{id} { allow read: if true; }
     match /badges/{id} { allow read: if true; }
   }
 }

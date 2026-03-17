@@ -18,41 +18,26 @@
         },
         "points": { "type": "number" },
         "badgeIds": { "type": "array", "items": { "type": "string" } },
+        "groupIds": { "type": "array", "items": { "type": "string" }, "description": "IDs of private groups the user belongs to." },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "name", "email", "role", "points", "createdAt"]
     },
-    "Answer": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Answer",
+    "Group": {
+      "title": "Group",
       "type": "object",
-      "description": "An answer to a doubt, with verification status.",
-      "properties": {
-        "id": { "type": "string" },
-        "questionId": { "type": "string" },
-        "userId": { "type": "string" },
-        "content": { "type": "string" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "isBestAnswer": { "type": "boolean" },
-        "isAIGenerated": { "type": "boolean" },
-        "isTrusted": { 
-          "type": "boolean",
-          "description": "Whether a teacher has verified this answer."
-        },
-        "verifiedBy": { "type": "string", "description": "UID of the teacher who verified the answer." }
-      },
-      "required": ["id", "questionId", "userId", "content", "createdAt"]
-    },
-    "Badge": {
-      "title": "Badge",
-      "type": "object",
+      "description": "A private academic community for a school or college.",
       "properties": {
         "id": { "type": "string" },
         "name": { "type": "string" },
-        "description": { "type": "string" }
+        "description": { "type": "string" },
+        "inviteCode": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "memberIds": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "name"]
+      "required": ["id", "name", "inviteCode", "createdBy", "memberIds"]
     },
     "Question": {
       "title": "Question",
@@ -62,7 +47,8 @@
         "title": { "type": "string" },
         "description": { "type": "string" },
         "userId": { "type": "string" },
-        "categoryId": { "type": "string" }
+        "categoryId": { "type": "string" },
+        "groupId": { "type": "string", "description": "Optional ID of the private group this question belongs to." }
       },
       "required": ["id", "title", "userId", "categoryId"]
     }
@@ -73,11 +59,15 @@
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/backend/entities/User" },
-      "description": "User profiles with role support."
+      "description": "User profiles with group support."
     },
-    "/answers/{answerId}": {
-      "schema": { "$ref": "#/backend/entities/Answer" },
-      "description": "Answers with teacher verification fields."
+    "/groups/{groupId}": {
+      "schema": { "$ref": "#/backend/entities/Group" },
+      "description": "Private groups for schools/colleges."
+    },
+    "/questions/{questionId}": {
+      "schema": { "$ref": "#/backend/entities/Question" },
+      "description": "Questions with optional group privacy."
     }
   }
 }

@@ -13,21 +13,24 @@ import {
   HelpCircle,
   GraduationCap,
   ShieldCheck,
-  Star
+  Star,
+  Users,
+  ChevronRight
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { useUser, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
-import { doc } from "firebase/firestore";
+import { useUser, useFirestore, useDoc, useMemoFirebase, useCollection } from "@/firebase";
+import { doc, query, collection, where, limit } from "firebase/firestore";
 import { usePathname } from "next/navigation";
 
 const navItems = [
   { icon: LayoutDashboard, label: "Feed", href: "/" },
   { icon: HelpCircle, label: "Unanswered", href: "/unanswered" },
   { icon: Trophy, label: "Leaderboard", href: "/leaderboard" },
+  { icon: Users, label: "Groups", href: "/groups" },
 ];
 
 const categories = [
@@ -45,6 +48,13 @@ export function Sidebar() {
   
   const userDocRef = useMemoFirebase(() => user ? doc(db, 'users', user.uid) : null, [db, user]);
   const { data: profileData } = useDoc(userDocRef);
+
+  const groupsQuery = useMemoFirebase(() => {
+    if (!user) return null;
+    return query(collection(db, 'groups'), where('memberIds', 'array-contains', user.uid), limit(5));
+  }, [db, user]);
+
+  const { data: myGroups } = useCollection(groupsQuery);
 
   const points = profileData?.points || 0;
   const isTeacher = profileData?.role === 'teacher';
@@ -90,6 +100,33 @@ export function Sidebar() {
           </Link>
         )}
       </nav>
+
+      {user && myGroups && myGroups.length > 0 && (
+        <div className="space-y-4">
+          <h3 className="px-4 text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+            My Groups
+          </h3>
+          <nav className="space-y-1">
+            {myGroups.map((group) => (
+              <Link
+                key={group.id}
+                href={`/groups/${group.id}`}
+                className={`flex items-center justify-between px-4 py-3 text-sm font-medium rounded-2xl transition-all hover:bg-white hover:text-primary group ${
+                  pathname === `/groups/${group.id}` ? 'bg-white text-primary shadow-sm' : ''
+                }`}
+              >
+                <div className="flex items-center gap-3 overflow-hidden">
+                  <div className="h-6 w-6 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                    <Users className="h-3.5 w-3.5 text-primary" />
+                  </div>
+                  <span className="truncate">{group.name}</span>
+                </div>
+                <ChevronRight className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+              </Link>
+            ))}
+          </nav>
+        </div>
+      )}
 
       <div className="space-y-4">
         <h3 className="px-4 text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
