@@ -12,6 +12,8 @@ import { Loader2, BrainCircuit, Plus, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError } from "@/firebase/errors";
 
 export default function AIStudyBuddyPage() {
   const { user, isUserLoading } = useUser();
@@ -31,23 +33,32 @@ export default function AIStudyBuddyPage() {
 
   const { data: chats, isLoading: loadingChats } = useCollection(chatsQuery);
 
-  const createNewSession = async () => {
+  const createNewSession = () => {
     if (!user) return;
     setIsCreating(true);
-    try {
-      const docRef = await addDoc(collection(db, 'ai_chats'), {
-        userId: user.uid,
-        topic: "New Study Session",
-        lastMessage: "Started a new conversation with SmartBuddy",
-        updatedAt: serverTimestamp(),
-        createdAt: serverTimestamp(),
+    
+    const sessionData = {
+      userId: user.uid,
+      topic: "New Study Session",
+      lastMessage: "Started a new conversation with SmartBuddy",
+      updatedAt: serverTimestamp(),
+      createdAt: serverTimestamp(),
+    };
+
+    addDoc(collection(db, 'ai_chats'), sessionData)
+      .then((docRef) => {
+        setSelectedChatId(docRef.id);
+      })
+      .catch(async (error) => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: 'ai_chats',
+          operation: 'create',
+          requestResourceData: sessionData
+        }));
+      })
+      .finally(() => {
+        setIsCreating(false);
       });
-      setSelectedChatId(docRef.id);
-    } catch (error) {
-      console.error("Failed to create AI session", error);
-    } finally {
-      setIsCreating(false);
-    }
   };
 
   if (isUserLoading) {

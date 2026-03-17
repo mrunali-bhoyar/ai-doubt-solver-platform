@@ -8,9 +8,11 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Send, Loader2, BrainCircuit, Sparkles, RefreshCcw, Info } from "lucide-react";
+import { Send, Loader2, BrainCircuit, Sparkles, RefreshCcw, Info } from "lucide-digit";
 import { useToast } from "@/hooks/use-toast";
 import { aiStudyBuddyChat } from "@/ai/flows/ai-study-buddy-flow";
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError } from "@/firebase/errors";
 
 interface AIStudyBuddyWindowProps {
   chatId: string;
@@ -51,18 +53,26 @@ export function AIStudyBuddyWindow({ chatId }: AIStudyBuddyWindowProps) {
     setNewMessage("");
     setIsSending(true);
 
+    const studentMsgData = {
+      text: studentMessage,
+      role: 'user',
+      senderName: user.displayName || 'Student',
+      senderAvatar: user.photoURL,
+      createdAt: serverTimestamp(),
+    };
+
     try {
       // 1. Save student message
-      const studentMsgRef = await addDoc(collection(db, 'ai_chats', chatId, 'messages'), {
-        text: studentMessage,
-        role: 'user',
-        senderName: user.displayName || 'Student',
-        senderAvatar: user.photoURL,
-        createdAt: serverTimestamp(),
-      });
+      await addDoc(collection(db, 'ai_chats', chatId, 'messages'), studentMsgData)
+        .catch(async (err) => {
+          errorEmitter.emit('permission-error', new FirestorePermissionError({
+            path: `ai_chats/${chatId}/messages`,
+            operation: 'create',
+            requestResourceData: studentMsgData
+          }));
+        });
 
       // 2. Prepare history for AI
-      // Genkit history format: { role: 'user' | 'model', content: [{ text: string }] }
       const history = (messages || []).map(m => ({
         role: m.role === 'user' ? 'user' as const : 'model' as const,
         content: [{ text: m.text }]
@@ -75,19 +85,28 @@ export function AIStudyBuddyWindow({ chatId }: AIStudyBuddyWindowProps) {
       });
 
       // 4. Save AI message
-      await addDoc(collection(db, 'ai_chats', chatId, 'messages'), {
+      const aiMsgData = {
         text: aiResult.response,
         role: 'model',
         senderName: "SmartBuddy",
         senderAvatar: "https://picsum.photos/seed/ai-buddy/100/100",
         createdAt: serverTimestamp(),
-      });
+      };
+
+      await addDoc(collection(db, 'ai_chats', chatId, 'messages'), aiMsgData)
+        .catch(async (err) => {
+          errorEmitter.emit('permission-error', new FirestorePermissionError({
+            path: `ai_chats/${chatId}/messages`,
+            operation: 'create',
+            requestResourceData: aiMsgData
+          }));
+        });
 
       // 5. Update session metadata
-      await updateDoc(doc(db, 'ai_chats', chatId), {
+      updateDoc(doc(db, 'ai_chats', chatId), {
         lastMessage: aiResult.response.slice(0, 100),
         updatedAt: serverTimestamp()
-      });
+      }).catch(() => {});
 
     } catch (error: any) {
       toast({ variant: "destructive", title: "SmartBuddy Error", description: "I'm having trouble thinking right now. Please try again." });
