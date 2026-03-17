@@ -12,7 +12,8 @@ import {
   GraduationCap,
   Award,
   MessageCircle,
-  ShieldAlert
+  ShieldAlert,
+  Languages
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,12 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
+import { 
+  DropdownMenu, 
+  DropdownMenuContent, 
+  DropdownMenuItem, 
+  DropdownMenuTrigger 
+} from "@/components/ui/dropdown-menu";
 import { useFirestore, useUser, useCollection, useMemoFirebase, useDoc } from "@/firebase";
 import { collection, query, where, orderBy, addDoc, serverTimestamp, doc, updateDoc, increment, setDoc, getDoc } from "firebase/firestore";
 import { useState } from "react";
@@ -28,6 +35,7 @@ import { useRouter } from "next/navigation";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
 import { moderateContent } from "@/ai/flows/content-moderation-flow";
+import { translateContent } from "@/ai/flows/translate-content-flow";
 
 interface AnswerListProps {
   questionId: string;
@@ -60,7 +68,6 @@ function CommentSection({ answerId }: { answerId: string }) {
 
     setIsSubmitting(true);
     
-    // Moderation for comments
     try {
       const moderation = await moderateContent({ text: comment, contentType: 'answer' });
       if (!moderation.isSafe) {
@@ -144,6 +151,8 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
   const [newAnswer, setNewAnswer] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showComments, setShowComments] = useState<Record<string, boolean>>({});
+  const [translations, setTranslations] = useState<Record<string, string>>({});
+  const [isTranslating, setIsTranslating] = useState<Record<string, boolean>>({});
 
   const answersQuery = useMemoFirebase(() => {
     return query(
@@ -157,6 +166,19 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
 
   const toggleComments = (id: string) => {
     setShowComments(prev => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const handleTranslateAnswer = async (answerId: string, text: string, lang: "hindi" | "marathi") => {
+    setIsTranslating(prev => ({ ...prev, [answerId]: true }));
+    try {
+      const result = await translateContent({ text, targetLanguage: lang });
+      setTranslations(prev => ({ ...prev, [answerId]: result.translatedText }));
+      toast({ title: "Translated Answer", description: `Viewing response in ${lang.charAt(0).toUpperCase() + lang.slice(1)}.` });
+    } catch (error) {
+      toast({ variant: "destructive", title: "Translation Failed" });
+    } finally {
+      setIsTranslating(prev => ({ ...prev, [answerId]: false }));
+    }
   };
 
   const startPrivateChat = async (targetUserId: string) => {
@@ -196,7 +218,6 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
     setIsSubmitting(true);
 
     try {
-      // AI Content Moderation Check
       const moderation = await moderateContent({ text: newAnswer, contentType: 'answer' });
       if (!moderation.isSafe) {
         toast({
@@ -293,6 +314,19 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="sm" className="rounded-full h-8 px-3 text-[10px] font-bold gap-1.5 hover:bg-secondary">
+                            <Languages className="h-3.5 w-3.5" />
+                            Translate
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => setTranslations(prev => ({ ...prev, [answer.id]: "" }))} className="cursor-pointer">Original (English)</DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleTranslateAnswer(answer.id, answer.content, "hindi")} className="cursor-pointer">हिंदी (Hindi)</DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleTranslateAnswer(answer.id, answer.content, "marathi")} className="cursor-pointer">मराठी (Marathi)</DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                       {user?.uid !== answer.userId && (
                         <Button 
                           variant="ghost" 
@@ -307,8 +341,15 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
                     </div>
                   </div>
 
-                  <div className="prose prose-sm max-w-none text-muted-foreground whitespace-pre-wrap leading-relaxed">
-                    {answer.content}
+                  <div className="prose prose-sm max-w-none text-muted-foreground whitespace-pre-wrap leading-relaxed relative">
+                    {isTranslating[answer.id] ? (
+                      <div className="flex items-center gap-2 py-4">
+                        <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                        <span className="text-xs font-bold uppercase tracking-widest text-primary/50">Translating...</span>
+                      </div>
+                    ) : (
+                      translations[answer.id] || answer.content
+                    )}
                   </div>
 
                   <div className="flex items-center gap-4">

@@ -12,14 +12,22 @@ import {
   FileText,
   Download,
   ListChecks,
-  ChevronRight
+  ChevronRight,
+  Languages
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { 
+  DropdownMenu, 
+  DropdownMenuContent, 
+  DropdownMenuItem, 
+  DropdownMenuTrigger 
+} from "@/components/ui/dropdown-menu";
 import { instantAIAnswerGeneration } from "@/ai/flows/instant-ai-answer-generation-flow";
 import { explainLikeIm5 } from "@/ai/flows/ai-explain-like-im-5-mode";
 import { aiAnswerSummarization } from "@/ai/flows/ai-answer-summarization.ts";
 import { generateRevisionNotes, type GenerateRevisionNotesOutput } from "@/ai/flows/generate-revision-notes-flow";
+import { translateContent } from "@/ai/flows/translate-content-flow";
 import { useToast } from "@/hooks/use-toast";
 import { useFirestore, useUser } from "@/firebase";
 import { collection, addDoc, serverTimestamp, query, where, getDocs, doc, updateDoc, increment } from "firebase/firestore";
@@ -37,10 +45,13 @@ interface AIAnswerSectionProps {
 export function AIAnswerSection({ questionId, questionText, questionOwnerId, subject, questionImage }: AIAnswerSectionProps) {
   const { user } = useUser();
   const [aiAnswer, setAiAnswer] = useState<string | null>(null);
+  const [originalAiAnswer, setOriginalAiAnswer] = useState<string | null>(null);
   const [revisionNotes, setRevisionNotes] = useState<GenerateRevisionNotesOutput | null>(null);
   const [generating, setGenerating] = useState(false);
   const [generatingNotes, setGeneratingNotes] = useState(false);
+  const [translating, setTranslating] = useState(false);
   const [mode, setMode] = useState<"standard" | "eli5" | "summary" | "notes">("standard");
+  const [currentLang, setCurrentLang] = useState<"english" | "hindi" | "marathi">("english");
   const { toast } = useToast();
   const db = useFirestore();
 
@@ -59,6 +70,7 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
           return bTime - aTime;
         })[0];
         setAiAnswer(latest.data().content);
+        setOriginalAiAnswer(latest.data().content);
       }
     };
     fetchAIAnswer();
@@ -129,7 +141,9 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
         questionImage
       });
       setAiAnswer(result.answer);
+      setOriginalAiAnswer(result.answer);
       setMode("standard");
+      setCurrentLang("english");
       await saveAIAnswer(result.answer);
       toast({
         title: "AI Solution Generated",
@@ -161,6 +175,28 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
       toast({ variant: "destructive", title: "Note Generation Failed", description: "Could not distill notes from this content." });
     } finally {
       setGeneratingNotes(false);
+    }
+  };
+
+  const handleTranslate = async (lang: "english" | "hindi" | "marathi") => {
+    if (!originalAiAnswer || lang === currentLang) return;
+    
+    if (lang === "english") {
+      setAiAnswer(originalAiAnswer);
+      setCurrentLang("english");
+      return;
+    }
+
+    setTranslating(true);
+    try {
+      const result = await translateContent({ text: originalAiAnswer, targetLanguage: lang });
+      setAiAnswer(result.translatedText);
+      setCurrentLang(lang);
+      toast({ title: "Translated Successfully", description: `Viewing solution in ${lang.charAt(0).toUpperCase() + lang.slice(1)}.` });
+    } catch (error) {
+      toast({ variant: "destructive", title: "Translation Failed", description: "Could not translate this solution." });
+    } finally {
+      setTranslating(false);
     }
   };
 
@@ -214,6 +250,7 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
     try {
       const result = await explainLikeIm5({ concept: aiAnswer });
       setAiAnswer(result.explanation);
+      setOriginalAiAnswer(result.explanation);
       setMode("eli5");
       toast({ title: "Simplicity Mode Active", description: "The answer has been simplified for better understanding." });
     } catch (error) {
@@ -229,6 +266,7 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
     try {
       const result = await aiAnswerSummarization({ answerText: aiAnswer });
       setAiAnswer(result.summary);
+      setOriginalAiAnswer(result.summary);
       setMode("summary");
       toast({ title: "Summary Ready", description: "Viewing concise key points." });
     } catch (error) {
@@ -286,14 +324,32 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
               </div>
             </div>
             <div className="flex gap-2">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" className="bg-white/10 hover:bg-white/20 text-white border-white/20 backdrop-blur-md px-4 py-1.5 rounded-xl font-bold uppercase tracking-tighter gap-2">
+                    <Languages className="h-4 w-4" />
+                    {currentLang.toUpperCase()}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="rounded-xl">
+                  <DropdownMenuItem onClick={() => handleTranslate("english")} className="cursor-pointer font-bold">English</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handleTranslate("hindi")} className="cursor-pointer font-bold text-primary">हिंदी (Hindi)</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handleTranslate("marathi")} className="cursor-pointer font-bold text-accent">मराठी (Marathi)</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
               <Badge className="bg-white/10 hover:bg-white/20 text-white border-white/20 backdrop-blur-md px-4 py-1.5 rounded-xl font-bold uppercase tracking-tighter">
-                {mode === 'standard' ? 'Step-by-Step Guide' : mode === 'eli5' ? 'Simplified View' : mode === 'summary' ? 'Key Summary' : 'Revision Notes'}
+                {mode === 'standard' ? 'Step-by-Step' : mode === 'eli5' ? 'Simplified' : mode === 'summary' ? 'Summary' : 'Notes'}
               </Badge>
             </div>
           </div>
           
           <div className="p-8 space-y-8">
-            {mode === 'notes' && revisionNotes ? (
+            {translating ? (
+              <div className="py-20 text-center space-y-4">
+                <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto" />
+                <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">Translating Content...</p>
+              </div>
+            ) : mode === 'notes' && revisionNotes ? (
               <div className="space-y-6 animate-in fade-in slide-in-from-top-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-lg font-headline font-bold flex items-center gap-2 text-primary">
@@ -317,7 +373,7 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
                   <div className="mt-8 space-y-4">
                     <h3 className="text-lg font-headline font-bold text-accent">Glossary & Terms</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {revisionNotes.keyTerms.map((term, i) => (
+                      ${revisionNotes.keyTerms.map((term, i) => (
                         <div key={i} className="p-4 bg-accent/5 rounded-2xl border border-accent/10">
                           <span className="text-xs font-bold uppercase tracking-widest text-accent block mb-1">{term.term}</span>
                           <p className="text-xs text-muted-foreground leading-relaxed">{term.definition}</p>
@@ -326,11 +382,6 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
                     </div>
                   </div>
                 )}
-              </div>
-            ) : generatingNotes ? (
-              <div className="py-20 text-center space-y-4">
-                <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto" />
-                <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">Generating Revision Notes...</p>
               </div>
             ) : (
               <div className="prose prose-blue max-w-none text-muted-foreground">
