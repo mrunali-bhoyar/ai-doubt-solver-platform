@@ -1,7 +1,6 @@
 import { Navbar } from "@/components/layout/Navbar";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { QuestionDetail } from "@/components/questions/QuestionDetail";
-import { AnswerList } from "@/components/questions/AnswerList";
 import { TrendingQuestions } from "@/components/questions/TrendingQuestions";
 
 type Props = {
@@ -20,10 +19,6 @@ export default async function QuestionPage({ params }: Props) {
         </aside>
         <main className="lg:col-span-6 space-y-8">
           <QuestionDetail id={id} />
-          <div className="space-y-6">
-            <h2 className="text-xl font-headline font-bold">Answers</h2>
-            <AnswerList questionId={id} questionOwnerId={id} />
-          </div>
         </main>
         <aside className="hidden lg:block lg:col-span-3">
           <TrendingQuestions />

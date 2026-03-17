@@ -5,7 +5,6 @@ import {
   ChevronDown, 
   Clock, 
   Share2, 
-  Bookmark,
   Loader2,
   MoreVertical,
   Pencil,
@@ -26,6 +25,7 @@ import {
 import { useFirestore, useDoc, useMemoFirebase, useUser } from "@/firebase";
 import { doc, updateDoc, increment, setDoc, serverTimestamp, deleteDoc } from "firebase/firestore";
 import { AIAnswerSection } from "./AIAnswerSection";
+import { AnswerList } from "./AnswerList";
 import { EditQuestionDialog } from "./EditQuestionDialog";
 import { QuizMode } from "./QuizMode";
 import { useToast } from "@/hooks/use-toast";
@@ -124,7 +124,7 @@ export function QuestionDetail({ id }: { id: string }) {
 
   return (
     <div className="space-y-6">
-      <Card className="border-none shadow-sm overflow-hidden rounded-3xl">
+      <Card className="border-none shadow-sm overflow-hidden rounded-3xl bg-white">
         <CardHeader className="p-8">
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-3">
@@ -241,6 +241,11 @@ export function QuestionDetail({ id }: { id: string }) {
                 subject={question.categoryId}
                 questionImage={question.imageURLs?.[0]}
               />
+
+              <div className="pt-12 space-y-6">
+                <h2 className="text-2xl font-headline font-bold">Community Solutions</h2>
+                <AnswerList questionId={id} questionOwnerId={question.userId} />
+              </div>
               
             </div>
           </div>

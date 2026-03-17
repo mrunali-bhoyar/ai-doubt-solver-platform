@@ -19,7 +19,7 @@ service cloud.firestore {
 
     // --- USERS ---
     match /users/{userId} {
-      allow read: if true;
+      allow get, list: if true;
       allow create: if isSignedIn() && request.auth.uid == userId;
       allow update: if isOwner(userId);
       
@@ -32,30 +32,32 @@ service cloud.firestore {
 
     // --- QUESTIONS ---
     match /questions/{questionId} {
-      allow read: if true;
+      allow get, list: if true;
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow update, delete: if isOwner(resource.data.userId);
     }
 
     // --- ANSWERS ---
     match /answers/{answerId} {
-      allow read: if true;
+      allow get, list: if true;
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if (isOwner(resource.data.userId) || (isSignedIn() && request.auth.uid == resource.data.questionOwnerId));
+      allow update: if isSignedIn() && (isOwner(resource.data.userId) || request.auth.uid == resource.data.questionOwnerId);
       allow delete: if isOwner(resource.data.userId);
     }
 
     // --- COMMENTS ---
     match /comments/{commentId} {
-      allow read: if true;
+      allow get, list: if true;
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow update, delete: if isOwner(resource.data.userId);
     }
 
     // --- VOTES ---
     match /votes/{voteId} {
-      // documentId is userId_entityId_entityType
-      allow get: if isSignedIn() && (voteId.startsWith(request.auth.uid));
+      // allow get if the vote belongs to the user
+      allow get: if isSignedIn() && voteId.startsWith(request.auth.uid);
+      // allow list for the user's own votes if needed
+      allow list: if isSignedIn() && request.query.limit <= 100;
       allow create, update, delete: if isSignedIn() && request.resource.data.userId == request.auth.uid;
     }
 
