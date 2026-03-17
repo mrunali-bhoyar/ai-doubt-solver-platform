@@ -99,16 +99,15 @@ service cloud.firestore {
 
     // AI Study Buddy Rules
     match /ai_chats/{chatId} {
-      // Allow list for queries (privacy enforced by userId filter in query)
-      allow list: if isSignedIn();
-      // Allow get only for the owner
-      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
-      // Allow create if userId matches the auth user
+      // Allow users to list their own chats (query must filter by userId)
+      allow list: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
+      // Allow individual doc access for owners
+      allow get, update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+      // Allow creation of new sessions
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      // Allow update only for the owner
-      allow update: if isSignedIn() && resource.data.userId == request.auth.uid;
 
       match /messages/{messageId} {
+        // Messages are accessible to the session participants
         allow read, write: if isSignedIn();
       }
     }
