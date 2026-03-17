@@ -10,7 +10,8 @@ import {
   MoreVertical,
   Pencil,
   Trash2,
-  AlertCircle
+  AlertCircle,
+  Copy
 } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -44,7 +45,6 @@ export function QuestionDetail({ id }: { id: string }) {
   const questionRef = useMemoFirebase(() => doc(db, 'questions', id), [db, id]);
   const { data: question, isLoading } = useDoc(questionRef);
 
-  // Real-time feature: Increment view count on mount
   useEffect(() => {
     if (id && db) {
       const qRef = doc(db, 'questions', id);
@@ -74,8 +74,7 @@ export function QuestionDetail({ id }: { id: string }) {
           [type === 'upvote' ? 'upvoteCount' : 'downvoteCount']: increment(1)
         }).catch(() => {});
 
-        // Award +10 points to author for receiving an upvote
-        if (type === 'upvote' && question && question.userId !== user.uid) {
+        if (question && question.userId !== user.uid) {
           updateDoc(doc(db, 'users', question.userId), {
             points: increment(10)
           }).catch(() => {});
@@ -108,6 +107,14 @@ export function QuestionDetail({ id }: { id: string }) {
     }
   };
 
+  const handleShare = () => {
+    navigator.clipboard.writeText(window.location.href);
+    toast({
+      title: "Link Copied!",
+      description: "Doubt URL has been copied to your clipboard.",
+    });
+  };
+
   if (isLoading || isDeleting) return <div className="flex justify-center p-20"><Loader2 className="animate-spin h-10 w-10 text-primary" /></div>;
   if (!question) return <div className="text-center p-20 text-muted-foreground">Question not found.</div>;
 
@@ -132,7 +139,7 @@ export function QuestionDetail({ id }: { id: string }) {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <Button size="icon" variant="outline" className="h-10 w-10 rounded-full border-border hover:bg-secondary">
+              <Button size="icon" variant="outline" onClick={handleShare} className="h-10 w-10 rounded-full border-border hover:bg-secondary">
                 <Share2 className="h-4 w-4" />
               </Button>
               <Button size="icon" variant="outline" className="h-10 w-10 rounded-full border-border hover:bg-secondary">

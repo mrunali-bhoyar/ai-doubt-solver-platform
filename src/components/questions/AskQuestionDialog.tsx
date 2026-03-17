@@ -19,12 +19,14 @@ import {
   SelectTrigger, 
   SelectValue 
 } from "@/components/ui/select";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { Sparkles, Image as ImageIcon, Loader2 } from "lucide-react";
-import { useFirestore, useUser } from "@/firebase";
+import { Sparkles, Image as ImageIcon, Loader2, X } from "lucide-react";
+import { useFirestore, useUser, useStorage } from "@/firebase";
 import { collection, addDoc, serverTimestamp, doc, updateDoc, increment } from "firebase/firestore";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 
 export function AskQuestionDialog({ 
   open, 
@@ -38,10 +40,32 @@ export function AskQuestionDialog({
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("math");
   const [tags, setTags] = useState("");
+  const [images, setImages] = useState<File[]>([]);
+  const [previews, setPreviews] = useState<string[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  
   const { toast } = useToast();
   const db = useFirestore();
+  const storage = useStorage();
   const { user } = useUser();
   const router = useRouter();
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      const newFiles = Array.from(e.target.files);
+      setImages(prev => [...prev, ...newFiles]);
+      const newPreviews = newFiles.map(file => URL.createObjectURL(file));
+      setPreviews(prev => [...prev, ...newPreviews]);
+    }
+  };
+
+  const removeImage = (index: number) => {
+    setImages(prev => prev.filter((_, i) => i !== index));
+    setPreviews(prev => {
+      URL.revokeObjectURL(prev[index]);
+      return prev.filter((_, i) => i !== index);
+    });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,9 +76,20 @@ export function AskQuestionDialog({
 
     setLoading(true);
     try {
+      // 1. Upload Images
+      const imageURLs: string[] = [];
+      for (const image of images) {
+        const imageRef = ref(storage, `questions/${user.uid}/${Date.now()}_${image.name}`);
+        const snapshot = await uploadBytes(imageRef, image);
+        const url = await getDownloadURL(snapshot.ref);
+        imageURLs.push(url);
+      }
+
+      // 2. Save Question
       const qRef = await addDoc(collection(db, 'questions'), {
         title,
         description,
+        imageURLs,
         categoryId: category,
         tagIds: tags.split(' ').filter(t => t.startsWith('#')),
         userId: user.uid,
@@ -95,7 +130,7 @@ export function AskQuestionDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[600px] rounded-3xl">
+      <DialogContent className="sm:max-w-[600px] rounded-3xl overflow-y-auto max-h-[90vh]">
         <DialogHeader>
           <DialogTitle className="text-2xl font-headline flex items-center gap-2">
             <Sparkles className="h-6 w-6 text-primary" />
@@ -156,17 +191,45 @@ export function AskQuestionDialog({
             />
           </div>
 
-          <div className="flex items-center justify-between p-4 border-2 border-dashed border-border rounded-xl bg-secondary/10 group hover:border-primary/50 transition-colors">
-            <div className="flex items-center gap-3">
-              <ImageIcon className="h-6 w-6 text-muted-foreground group-hover:text-primary" />
-              <div className="text-sm">
-                <p className="font-semibold">Add image</p>
-                <p className="text-xs text-muted-foreground">Upload feature coming soon (use Storage SDK)</p>
+          <div className="space-y-2">
+            <Label>Attachments</Label>
+            <div 
+              onClick={() => fileInputRef.current?.click()}
+              className="flex items-center justify-between p-4 border-2 border-dashed border-border rounded-xl bg-secondary/10 group hover:border-primary/50 transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-3">
+                <ImageIcon className="h-6 w-6 text-muted-foreground group-hover:text-primary" />
+                <div className="text-sm">
+                  <p className="font-semibold">Add images</p>
+                  <p className="text-xs text-muted-foreground">Upload formulas or diagrams</p>
+                </div>
               </div>
+              <Input 
+                type="file" 
+                ref={fileInputRef} 
+                onChange={handleImageChange} 
+                multiple 
+                accept="image/*" 
+                className="hidden" 
+              />
             </div>
-            <Button type="button" variant="outline" size="sm" disabled className="rounded-full">
-              Upload
-            </Button>
+
+            {previews.length > 0 && (
+              <div className="grid grid-cols-3 gap-2 mt-4">
+                {previews.map((src, index) => (
+                  <div key={src} className="relative aspect-square rounded-lg overflow-hidden border group">
+                    <Image src={src} alt="Preview" fill className="object-cover" />
+                    <button 
+                      type="button" 
+                      onClick={() => removeImage(index)}
+                      className="absolute top-1 right-1 bg-black/50 text-white p-1 rounded-full"
+                    >
+                      <X className="h-2 w-2" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </form>
 

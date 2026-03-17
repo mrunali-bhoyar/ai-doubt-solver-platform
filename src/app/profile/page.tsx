@@ -11,7 +11,6 @@ import { useFirestore, useUser, useCollection, useDoc, useMemoFirebase } from "@
 import { collection, query, where, doc } from "firebase/firestore";
 import { 
   Settings, 
-  MapPin, 
   Calendar, 
   Mail, 
   Star, 
@@ -23,6 +22,7 @@ import {
   ThumbsUp,
   Loader2
 } from "lucide-react";
+import { useMemo } from "react";
 
 export default function ProfilePage() {
   const { user, isUserLoading } = useUser();
@@ -43,6 +43,13 @@ export default function ProfilePage() {
 
   const { data: myQuestions } = useCollection(questionsQuery);
   const { data: myAnswers } = useCollection(answersQuery);
+
+  // Calculate total upvotes received
+  const totalUpvotes = useMemo(() => {
+    const qVotes = myQuestions?.reduce((acc, q) => acc + (q.upvoteCount || 0), 0) || 0;
+    const aVotes = myAnswers?.reduce((acc, a) => acc + (a.upvoteCount || 0), 0) || 0;
+    return qVotes + aVotes;
+  }, [myQuestions, myAnswers]);
 
   if (isUserLoading || isProfileLoading) {
     return (
@@ -70,7 +77,7 @@ export default function ProfilePage() {
   const userStats = [
     { label: "Questions Asked", value: myQuestions?.length || 0, icon: MessageSquare },
     { label: "Answers Given", value: myAnswers?.length || 0, icon: CheckCircle2 },
-    { label: "Upvotes Received", value: "N/A", icon: ThumbsUp }, // Could be derived from answers/questions
+    { label: "Upvotes Received", value: totalUpvotes, icon: ThumbsUp },
     { label: "Current Points", value: profileData.points || 0, icon: Award },
   ];
 
@@ -84,7 +91,7 @@ export default function ProfilePage() {
   const points = profileData.points || 0;
   const level = points > 1000 ? 5 : points > 500 ? 4 : points > 200 ? 3 : points > 50 ? 2 : 1;
   const nextLevelPoints = level === 1 ? 50 : level === 2 ? 200 : level === 3 ? 500 : level === 4 ? 1000 : points;
-  const progress = Math.min((points / nextLevelPoints) * 100, 100);
+  const progress = Math.min((points / (nextLevelPoints || 1)) * 100, 100);
 
   return (
     <div className="min-h-screen flex flex-col">

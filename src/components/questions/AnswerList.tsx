@@ -4,13 +4,16 @@ import {
   ChevronUp, 
   ChevronDown, 
   CheckCircle2, 
-  Loader2
+  Loader2,
+  MessageSquare,
+  Send
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { useFirestore, useUser, useCollection, useMemoFirebase } from "@/firebase";
 import { collection, query, where, orderBy, addDoc, serverTimestamp, doc, updateDoc, increment, setDoc } from "firebase/firestore";
 import { useState } from "react";
@@ -23,12 +26,99 @@ interface AnswerListProps {
   questionOwnerId: string;
 }
 
+function CommentSection({ answerId }: { answerId: string }) {
+  const { user } = useUser();
+  const db = useFirestore();
+  const { toast } = useToast();
+  const [comment, setComment] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const commentsQuery = useMemoFirebase(() => {
+    return query(
+      collection(db, 'comments'),
+      where('answerId', '==', answerId),
+      orderBy('createdAt', 'asc')
+    );
+  }, [db, answerId]);
+
+  const { data: comments, isLoading } = useCollection(commentsQuery);
+
+  const handlePostComment = async () => {
+    if (!user) {
+      toast({ title: "Auth Required", description: "Sign in to comment." });
+      return;
+    }
+    if (!comment.trim()) return;
+
+    setIsSubmitting(true);
+    const commentData = {
+      answerId,
+      userId: user.uid,
+      content: comment,
+      createdAt: serverTimestamp(),
+      author: {
+        name: user.displayName,
+        avatar: user.photoURL,
+      }
+    };
+
+    addDoc(collection(db, 'comments'), commentData)
+      .then(() => {
+        setComment("");
+      })
+      .catch(async (e) => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: 'comments',
+          operation: 'create',
+          requestResourceData: commentData
+        }));
+      })
+      .finally(() => setIsSubmitting(false));
+  };
+
+  return (
+    <div className="mt-4 pt-4 border-t space-y-4">
+      <div className="space-y-3">
+        {comments?.map((c) => (
+          <div key={c.id} className="flex gap-2 text-xs">
+            <Avatar className="h-6 w-6">
+              <AvatarImage src={c.author?.avatar} />
+              <AvatarFallback>{c.author?.name?.[0]}</AvatarFallback>
+            </Avatar>
+            <div className="flex-1 bg-secondary/30 rounded-xl p-2">
+              <span className="font-bold mr-2">{c.author?.name}</span>
+              <span className="text-muted-foreground">{c.content}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <Input 
+          placeholder="Add a comment..." 
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+          className="h-8 text-xs rounded-lg"
+        />
+        <Button 
+          size="sm" 
+          className="h-8 w-8 p-0 rounded-lg" 
+          onClick={handlePostComment}
+          disabled={isSubmitting || !comment.trim()}
+        >
+          <Send className="h-3 w-3" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
   const { user } = useUser();
   const db = useFirestore();
   const { toast } = useToast();
   const [newAnswer, setNewAnswer] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showComments, setShowComments] = useState<Record<string, boolean>>({});
 
   const answersQuery = useMemoFirebase(() => {
     return query(
@@ -39,6 +129,10 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
   }, [db, questionId]);
 
   const { data: answers, isLoading } = useCollection(answersQuery);
+
+  const toggleComments = (id: string) => {
+    setShowComments(prev => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const handlePostAnswer = async () => {
     if (!user) {
@@ -67,17 +161,9 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
 
     addDoc(collection(db, 'answers'), answerData)
       .then(async () => {
-        // Update user points (+5 for answering)
-        updateDoc(doc(db, 'users', user.uid), {
-          points: increment(5)
-        }).catch(() => {});
+        updateDoc(doc(db, 'users', user.uid), { points: increment(5) }).catch(() => {});
+        updateDoc(doc(db, 'questions', questionId), { answerCount: increment(1) }).catch(() => {});
 
-        // Update question answer count
-        updateDoc(doc(db, 'questions', questionId), {
-          answerCount: increment(1)
-        }).catch(() => {});
-
-        // Notify question owner
         if (user.uid !== questionOwnerId) {
           const notificationData = {
             userId: questionOwnerId,
@@ -107,11 +193,8 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
           operation: 'create',
           requestResourceData: answerData
         }));
-        toast({ variant: "destructive", title: "Error", description: e.message });
       })
-      .finally(() => {
-        setIsSubmitting(false);
-      });
+      .finally(() => setIsSubmitting(false));
   };
 
   const handleVote = async (answer: any, type: 'upvote' | 'downvote') => {
@@ -136,11 +219,8 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
           [type === 'upvote' ? 'upvoteCount' : 'downvoteCount']: increment(1)
         }).catch(() => {});
 
-        // Award +10 points to author for receiving an upvote
         if (type === 'upvote' && answer.userId !== user.uid) {
-          updateDoc(doc(db, 'users', answer.userId), {
-            points: increment(10)
-          }).catch(() => {});
+          updateDoc(doc(db, 'users', answer.userId), { points: increment(10) }).catch(() => {});
         }
 
         toast({ title: "Vote Recorded!", description: `Successfully added your ${type}.` });
@@ -151,30 +231,17 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
           operation: 'write',
           requestResourceData: voteData
         }));
-        toast({ 
-          variant: "destructive", 
-          title: "Already Voted", 
-          description: "You've already cast a vote on this answer." 
-        });
       });
   };
 
   const markBestAnswer = async (answer: any) => {
     if (user?.uid !== questionOwnerId) return;
     
-    updateDoc(doc(db, 'answers', answer.id), {
-      isBestAnswer: true
-    }).catch(() => {});
-    
-    updateDoc(doc(db, 'questions', questionId), {
-      isSolved: true,
-      bestAnswerId: answer.id
-    }).catch(() => {});
+    updateDoc(doc(db, 'answers', answer.id), { isBestAnswer: true }).catch(() => {});
+    updateDoc(doc(db, 'questions', questionId), { isSolved: true, bestAnswerId: answer.id }).catch(() => {});
 
     if (answer.userId !== 'ai-agent') {
-      updateDoc(doc(db, 'users', answer.userId), {
-        points: increment(15)
-      }).catch(() => {});
+      updateDoc(doc(db, 'users', answer.userId), { points: increment(15) }).catch(() => {});
 
       const notificationData = {
         userId: answer.userId,
@@ -215,21 +282,11 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
             <CardContent className="p-6">
               <div className="flex gap-6">
                 <div className="flex flex-col items-center gap-2">
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    onClick={() => handleVote(answer, 'upvote')}
-                    className="h-10 w-10 rounded-xl hover:bg-primary/10 hover:text-primary transition-colors"
-                  >
+                  <Button variant="ghost" size="icon" onClick={() => handleVote(answer, 'upvote')} className="h-10 w-10 rounded-xl hover:bg-primary/10 hover:text-primary transition-colors">
                     <ChevronUp className="h-6 w-6" />
                   </Button>
                   <span className="text-lg font-bold font-headline">{(answer.upvoteCount || 0) - (answer.downvoteCount || 0)}</span>
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    onClick={() => handleVote(answer, 'downvote')}
-                    className="h-10 w-10 rounded-xl hover:bg-destructive/10 hover:text-destructive transition-colors"
-                  >
+                  <Button variant="ghost" size="icon" onClick={() => handleVote(answer, 'downvote')} className="h-10 w-10 rounded-xl hover:bg-destructive/10 hover:text-destructive transition-colors">
                     <ChevronDown className="h-6 w-6" />
                   </Button>
                 </div>
@@ -256,12 +313,7 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
                       </div>
                     </div>
                     {user?.uid === questionOwnerId && !answer.isBestAnswer && (
-                      <Button 
-                        variant="outline" 
-                        size="sm" 
-                        onClick={() => markBestAnswer(answer)}
-                        className="rounded-full text-[10px] font-bold h-8 border-green-500/50 text-green-600 hover:bg-green-500 hover:text-white transition-all shadow-sm"
-                      >
+                      <Button variant="outline" size="sm" onClick={() => markBestAnswer(answer)} className="rounded-full text-[10px] font-bold h-8 border-green-500/50 text-green-600 hover:bg-green-500 hover:text-white transition-all shadow-sm">
                         Mark as Best
                       </Button>
                     )}
@@ -270,6 +322,20 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
                   <div className="prose prose-sm max-w-none text-muted-foreground whitespace-pre-wrap leading-relaxed font-medium">
                     {answer.content}
                   </div>
+
+                  <div className="flex items-center gap-4">
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      onClick={() => toggleComments(answer.id)}
+                      className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground hover:text-primary"
+                    >
+                      <MessageSquare className="h-3 w-3 mr-1" />
+                      {showComments[answer.id] ? "Hide Discussion" : "Discuss"}
+                    </Button>
+                  </div>
+
+                  {showComments[answer.id] && <CommentSection answerId={answer.id} />}
                 </div>
               </div>
             </CardContent>
