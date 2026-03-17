@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Search, Bell, PlusCircle, BrainCircuit, LogOut, User as UserIcon, Menu, GraduationCap } from "lucide-react";
@@ -31,6 +30,7 @@ import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
 import { ThemeToggle } from "./ThemeToggle";
 import { Sidebar } from "./Sidebar";
+import { OfflineIndicator } from "./OfflineIndicator";
 
 export function Navbar() {
   const { user } = useUser();
@@ -142,6 +142,7 @@ export function Navbar() {
         </form>
 
         <div className="flex items-center gap-2 md:gap-4">
+          <OfflineIndicator />
           <ThemeToggle />
           
           {user ? (
@@ -207,7 +208,7 @@ export function Navbar() {
                     </Avatar>
                     {profileData?.role === 'teacher' && (
                       <div className="absolute -top-1 -right-1 bg-primary text-white p-1 rounded-full shadow-lg">
-                        <GraduationCap className="h-3 w-3" />
+                        <Transfer className="h-3 w-3" />
                       </div>
                     )}
                   </Button>
