@@ -31,6 +31,7 @@ import Image from "next/image";
 import { checkQuestionQuality, type CheckQuestionQualityOutput } from "@/ai/flows/check-question-quality-flow";
 import { moderateContent } from "@/ai/flows/content-moderation-flow";
 import { detectDifficulty } from "@/ai/flows/detect-difficulty-flow";
+import { predictSolveTime } from "@/ai/flows/predict-solve-time-flow";
 import { Badge } from "@/components/ui/badge";
 import { VoiceInput } from "./VoiceInput";
 import { ImageOCRScanner } from "./ImageOCRScanner";
@@ -137,13 +138,18 @@ export function AskQuestionDialog({
         return;
       }
 
-      // 2. Detect Difficulty
+      // 2. AI Question Analysis
       let difficulty = 'medium';
+      let estimatedSolveTime = 10;
       try {
-        const diffResult = await detectDifficulty({ title, description });
+        const [diffResult, timeResult] = await Promise.all([
+          detectDifficulty({ title, description }),
+          predictSolveTime({ title, description })
+        ]);
         difficulty = diffResult.difficulty;
+        estimatedSolveTime = timeResult.estimatedMinutes;
       } catch (err) {
-        console.warn("Difficulty detection failed", err);
+        console.warn("AI Analysis failed", err);
       }
 
       // 3. Process Images
@@ -162,6 +168,7 @@ export function AskQuestionDialog({
         imageURLs,
         categoryId: category,
         difficulty,
+        estimatedSolveTime,
         tagIds: tags.split(' ').filter(t => t.startsWith('#')),
         userId: user.uid,
         groupId: privacy === "public" ? null : privacy,
@@ -184,7 +191,7 @@ export function AskQuestionDialog({
 
       toast({
         title: privacy === "public" ? "Doubt Posted!" : "Private Group Doubt Posted!",
-        description: `Difficulty detected: ${difficulty}. ${privacy !== "public" ? "Only group members can see this." : ""}`,
+        description: `Time to solve: ~${estimatedSolveTime}m. Difficulty: ${difficulty}.`,
       });
       onOpenChange(false);
       router.push(`/questions/${qRef.id}`);
@@ -377,7 +384,7 @@ export function AskQuestionDialog({
         <DialogFooter className="gap-2">
           <div className="flex-1 flex items-center gap-2 opacity-60">
              <ShieldAlert className="h-3.5 w-3.5" />
-             <span className="text-[9px] font-bold uppercase">AI Integrity & Difficulty Detection Enabled</span>
+             <span className="text-[9px] font-bold uppercase">AI Integrity & Solving Time Prediction Enabled</span>
           </div>
           <Button variant="ghost" className="rounded-xl h-12 font-bold" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button 

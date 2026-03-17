@@ -17,3 +17,4 @@ import '@/ai/flows/check-plagiarism-flow.ts';
 import '@/ai/flows/ai-study-buddy-flow.ts';
 import '@/ai/flows/detect-difficulty-flow.ts';
 import '@/ai/flows/generate-exam-answer-flow.ts';
+import '@/ai/flows/predict-solve-time-flow.ts';

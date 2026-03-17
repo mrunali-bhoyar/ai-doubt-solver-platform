@@ -26,13 +26,14 @@ import Image from "next/image";
 import { checkQuestionQuality, type CheckQuestionQualityOutput } from "@/ai/flows/check-question-quality-flow";
 import { moderateContent } from "@/ai/flows/content-moderation-flow";
 import { detectDifficulty } from "@/ai/flows/detect-difficulty-flow";
+import { predictSolveTime } from "@/ai/flows/predict-solve-time-flow";
 import { Badge } from "@/components/ui/badge";
 import { VoiceInput } from "@/components/questions/VoiceInput";
 import { ImageOCRScanner } from "@/components/questions/ImageOCRScanner";
 import { format, parseISO, differenceInDays } from "date-fns";
 
 export default function AskQuestionPage() {
-  const { user } = userUser();
+  const { user } = useUser();
   const db = useFirestore();
   const storage = useStorage();
   const userDocRef = useMemoFirebase(() => user ? doc(db, 'users', user.uid) : null, [db, user]);
@@ -154,13 +155,19 @@ export default function AskQuestionPage() {
         return;
       }
 
-      // 2. Detect Difficulty
+      // 2. AI Question Analysis (Difficulty + Solve Time)
       let difficulty = 'medium';
+      let estimatedSolveTime = 10;
+      
       try {
-        const diffResult = await detectDifficulty({ title, description });
+        const [diffResult, timeResult] = await Promise.all([
+          detectDifficulty({ title, description }),
+          predictSolveTime({ title, description })
+        ]);
         difficulty = diffResult.difficulty;
+        estimatedSolveTime = timeResult.estimatedMinutes;
       } catch (err) {
-        console.warn("Difficulty detection failed, defaulting to medium", err);
+        console.warn("AI Analysis failed, defaulting to medium/10m", err);
       }
 
       // 3. Upload Images to Storage
@@ -179,6 +186,7 @@ export default function AskQuestionPage() {
         imageURLs,
         categoryId: category,
         difficulty,
+        estimatedSolveTime,
         tagIds: tags.split(' ').filter(t => t.startsWith('#')),
         userId: user.uid,
         createdAt: serverTimestamp(),
@@ -199,7 +207,7 @@ export default function AskQuestionPage() {
 
       toast({
         title: "Doubt Posted!",
-        description: `Successfully added your question. Difficulty: ${difficulty}`,
+        description: `Difficulty: ${difficulty}. Estimated time: ${estimatedSolveTime}m`,
       });
       router.push(`/questions/${qRef.id}`);
     } catch (error: any) {
@@ -405,7 +413,7 @@ export default function AskQuestionPage() {
               <div className="flex items-center justify-between p-4 bg-secondary/20 rounded-2xl border border-border">
                 <div className="flex items-center gap-3">
                   <ShieldAlert className="h-5 w-5 text-primary" />
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">AI Moderation & Difficulty Detection Active: Your content will be analyzed before posting.</p>
+                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">AI Moderation & Analysis Active: Difficulty and solving time will be predicted.</p>
                 </div>
               </div>
 

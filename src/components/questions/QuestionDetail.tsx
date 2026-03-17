@@ -12,7 +12,8 @@ import {
   Trash2,
   AlertCircle,
   Gamepad2,
-  Zap
+  Zap,
+  Timer
 } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -142,7 +143,7 @@ export function QuestionDetail({ id }: { id: string }) {
               <Avatar className="h-12 w-12 border-2 border-white shadow-sm">
                 <AvatarImage src={question.author?.avatar || ''} />
                 <AvatarFallback>{question.author?.name?.[0] || 'U'}</AvatarFallback>
-              </Avatar>
+              </div>
               <div>
                 <p className="text-sm font-bold">{question.author?.name || 'Anonymous'}</p>
                 <p className="text-[11px] text-muted-foreground flex items-center gap-1 font-medium">
@@ -196,6 +197,12 @@ export function QuestionDetail({ id }: { id: string }) {
                <Badge variant="outline" className={`rounded-xl px-4 py-1.5 text-[10px] uppercase font-black tracking-tight flex gap-1.5 items-center ${getDifficultyColor(question.difficulty)}`}>
                  <Zap className="h-3.5 w-3.5 fill-current" />
                  Difficulty: {question.difficulty}
+               </Badge>
+             )}
+             {question.estimatedSolveTime && (
+               <Badge variant="outline" className="rounded-xl px-4 py-1.5 text-[10px] uppercase font-black tracking-tight flex gap-1.5 items-center bg-blue-50 text-blue-600 border-blue-200">
+                 <Timer className="h-3.5 w-3.5" />
+                 Solve Time: ~{question.estimatedSolveTime}m
                </Badge>
              )}
              {question.tagIds?.map((tag: string) => (
