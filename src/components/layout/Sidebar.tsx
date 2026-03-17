@@ -15,7 +15,8 @@ import {
   ShieldCheck,
   Star,
   Users,
-  ChevronRight
+  ChevronRight,
+  MessageCircle
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +29,7 @@ import { usePathname } from "next/navigation";
 
 const navItems = [
   { icon: LayoutDashboard, label: "Feed", href: "/" },
+  { icon: MessageCircle, label: "Discussions", href: "/chat" },
   { icon: HelpCircle, label: "Unanswered", href: "/unanswered" },
   { icon: Trophy, label: "Leaderboard", href: "/leaderboard" },
   { icon: Users, label: "Groups", href: "/groups" },

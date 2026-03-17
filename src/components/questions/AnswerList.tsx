@@ -11,7 +11,8 @@ import {
   ShieldCheck,
   UserCheck,
   GraduationCap,
-  Award
+  Award,
+  MessageCircle
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ import { useFirestore, useUser, useCollection, useMemoFirebase, useDoc } from "@
 import { collection, query, where, orderBy, addDoc, serverTimestamp, doc, updateDoc, increment, setDoc } from "firebase/firestore";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { useRouter } from "next/navigation";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
 
@@ -119,6 +121,7 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
   const { user } = useUser();
   const db = useFirestore();
   const { toast } = useToast();
+  const router = useRouter();
   
   const userDocRef = useMemoFirebase(() => user ? doc(db, 'users', user.uid) : null, [db, user]);
   const { data: profileData } = useDoc(userDocRef);
@@ -140,6 +143,34 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
 
   const toggleComments = (id: string) => {
     setShowComments(prev => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const startPrivateChat = async (targetUserId: string) => {
+    if (!user) {
+      toast({ title: "Auth Required", description: "Sign in to message." });
+      return;
+    }
+    if (targetUserId === user.uid) return;
+
+    try {
+      // Find or create chat
+      const chatId = user.uid < targetUserId ? `${user.uid}_${targetUserId}` : `${targetUserId}_${user.uid}`;
+      const chatRef = doc(db, 'chats', chatId);
+      const chatSnap = await getDoc(chatRef);
+
+      if (!chatSnap.exists()) {
+        await setDoc(chatRef, {
+          id: chatId,
+          type: 'direct',
+          participants: [user.uid, targetUserId],
+          updatedAt: serverTimestamp(),
+          lastMessage: "Started a study session"
+        });
+      }
+      router.push(`/chat?id=${chatId}`);
+    } catch (error: any) {
+      toast({ variant: "destructive", title: "Chat failed", description: error.message });
+    }
   };
 
   const handlePostAnswer = async () => {
@@ -171,7 +202,6 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
 
     addDoc(collection(db, 'answers'), answerData)
       .then(async () => {
-        // Teachers get more points for posting solutions
         updateDoc(doc(db, 'users', user.uid), { points: increment(isTeacher ? 20 : 5) }).catch(() => {});
         updateDoc(doc(db, 'questions', questionId), { answerCount: increment(1) }).catch(() => {});
         setNewAnswer("");
@@ -187,36 +217,6 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
       .finally(() => setIsSubmitting(false));
   };
 
-  const handleVerify = async (answer: any) => {
-    if (!isTeacher) return;
-    
-    updateDoc(doc(db, 'answers', answer.id), {
-      isTrusted: true,
-      verifiedBy: user?.uid
-    }).then(() => {
-      // Award teacher points for verification
-      updateDoc(doc(db, 'users', user?.uid!), { points: increment(15) }).catch(() => {});
-      toast({ 
-        title: "Expert Verification Added!", 
-        description: "This answer is now marked as Trusted by an Educator (+15 pts awarded)." 
-      });
-    }).catch(async () => {
-      errorEmitter.emit('permission-error', new FirestorePermissionError({
-        path: `answers/${answer.id}`,
-        operation: 'update',
-        requestResourceData: { isTrusted: true }
-      }));
-    });
-  };
-
-  const markBestAnswer = async (answer: any) => {
-    if (user?.uid !== questionOwnerId) return;
-    
-    updateDoc(doc(db, 'answers', answer.id), { isBestAnswer: true }).catch(() => {});
-    updateDoc(doc(db, 'questions', questionId), { isSolved: true, bestAnswerId: answer.id }).catch(() => {});
-    toast({ title: "Best Answer Selected!" });
-  };
-
   if (isLoading) return <div className="flex justify-center p-8"><Loader2 className="animate-spin text-primary h-8 w-8" /></div>;
 
   return (
@@ -228,18 +228,6 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
               <div className="absolute top-0 right-0 bg-green-500 text-white px-4 py-1.5 rounded-bl-2xl text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-lg">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 Best Answer
-              </div>
-            )}
-            {answer.isOfficial && (
-              <div className="absolute top-0 right-0 bg-primary text-white px-4 py-1.5 rounded-bl-2xl text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Official Solution
-              </div>
-            )}
-            {answer.isTrusted && !answer.isOfficial && !answer.isBestAnswer && (
-              <div className="absolute top-0 right-0 bg-accent text-white px-4 py-1.5 rounded-bl-2xl text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5">
-                <Award className="h-3.5 w-3.5" />
-                Educator Trusted
               </div>
             )}
             
@@ -265,45 +253,31 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
                       <div>
                         <div className="flex items-center gap-2">
                           <p className="text-sm font-bold leading-none">{answer.author?.name || 'Anonymous Solver'}</p>
-                          {answer.author?.role === 'teacher' && (
-                            <Badge className="bg-primary text-white text-[8px] h-4 border-none font-bold tracking-widest px-1.5">
-                              VERIFIED TEACHER
-                            </Badge>
-                          )}
+                          {answer.author?.role === 'teacher' && <Badge className="bg-primary text-white text-[8px] h-4">TEACHER</Badge>}
                         </div>
                         <div className="flex items-center gap-2 mt-1">
                           <span className="text-[10px] text-muted-foreground font-bold uppercase">
                             {answer.createdAt?.toDate ? answer.createdAt.toDate().toLocaleDateString() : 'Recently'}
                           </span>
-                          {answer.isAIGenerated && (
-                            <Badge variant="secondary" className="text-[9px] h-4 uppercase bg-primary/10 text-primary border-none">
-                              AI AGENT
-                            </Badge>
-                          )}
                         </div>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      {isTeacher && !answer.isTrusted && !answer.isOfficial && (
+                      {user?.uid !== answer.userId && (
                         <Button 
-                          variant="outline" 
+                          variant="ghost" 
                           size="sm" 
-                          onClick={() => handleVerify(answer)}
-                          className="rounded-full text-[10px] font-bold h-8 border-primary/50 text-primary hover:bg-primary hover:text-white transition-all shadow-sm"
+                          onClick={() => startPrivateChat(answer.userId)}
+                          className="rounded-full text-[10px] font-bold h-8 text-primary hover:bg-primary/5"
                         >
-                          <UserCheck className="h-3.5 w-3.5 mr-1.5" />
-                          Verify Accuracy
-                        </Button>
-                      )}
-                      {user?.uid === questionOwnerId && !answer.isBestAnswer && (
-                        <Button variant="outline" size="sm" onClick={() => markBestAnswer(answer)} className="rounded-full text-[10px] font-bold h-8 border-green-500/50 text-green-600 hover:bg-green-500 hover:text-white">
-                          Mark as Best
+                          <MessageCircle className="h-3.5 w-3.5 mr-1.5" />
+                          Chat
                         </Button>
                       )}
                     </div>
                   </div>
 
-                  <div className="prose prose-sm max-w-none text-muted-foreground whitespace-pre-wrap leading-relaxed font-medium">
+                  <div className="prose prose-sm max-w-none text-muted-foreground whitespace-pre-wrap leading-relaxed">
                     {answer.content}
                   </div>
 
@@ -328,32 +302,21 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
       </div>
 
       <div className="space-y-4 pt-6 border-t border-border/50">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xl font-headline font-bold">
-            {isTeacher ? "Post Official Solution" : "Your Contribution"}
-          </h3>
-          <Badge variant="secondary" className={`${isTeacher ? 'bg-primary/10 text-primary' : 'bg-green-500/10 text-green-600'} border-none font-bold`}>
-            {isTeacher ? "+20 Educator Points" : "+5 Points for Answering"}
-          </Badge>
-        </div>
         <Card className="border-none shadow-xl rounded-[2rem] overflow-hidden bg-white">
           <CardContent className="p-6 space-y-4">
             <Textarea 
               value={newAnswer}
               onChange={(e) => setNewAnswer(e.target.value)}
-              placeholder={isTeacher ? "Provide a verified, step-by-step official solution..." : "Break it down step-by-step for the student..."} 
-              className="min-h-[150px] resize-none border-none focus-visible:ring-0 text-base font-body bg-secondary/20 rounded-2xl p-4"
+              placeholder="Provide a step-by-step solution..." 
+              className="min-h-[120px] resize-none border-none bg-secondary/20 rounded-2xl p-4"
             />
-            <div className="flex items-center justify-between">
-              <p className="text-xs text-muted-foreground font-medium max-w-md">
-                {isTeacher ? "Your solution will be highlighted as an official expert response." : "Tip: Quality answers often include examples or clear logical steps."}
-              </p>
+            <div className="flex items-center justify-end">
               <Button 
                 onClick={handlePostAnswer}
                 disabled={isSubmitting || !newAnswer.trim()}
-                className="rounded-2xl px-10 h-12 bg-primary hover:bg-primary/90 shadow-lg shadow-primary/20 font-bold"
+                className="rounded-2xl px-10 h-12 bg-primary font-bold shadow-lg shadow-primary/20"
               >
-                {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : isTeacher ? "Publish Official Solution" : "Submit Answer"}
+                {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : "Submit Answer"}
               </Button>
             </div>
           </CardContent>

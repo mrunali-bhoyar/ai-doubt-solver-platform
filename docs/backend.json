@@ -51,6 +51,20 @@
         "groupId": { "type": "string", "description": "Optional ID of the private group this question belongs to." }
       },
       "required": ["id", "title", "userId", "categoryId"]
+    },
+    "Chat": {
+      "title": "Chat",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string", "enum": ["direct", "group"] },
+        "participants": { "type": "array", "items": { "type": "string" } },
+        "name": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "lastMessage": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "type", "updatedAt"]
     }
   },
   "auth": {
@@ -68,6 +82,14 @@
     "/questions/{questionId}": {
       "schema": { "$ref": "#/backend/entities/Question" },
       "description": "Questions with optional group privacy."
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/backend/entities/Chat" },
+      "description": "Chat sessions for DMs and Subject rooms."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "type": "object" },
+      "description": "Messages within a specific chat."
     }
   }
 }

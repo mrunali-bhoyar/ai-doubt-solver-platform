@@ -39,16 +39,13 @@ service cloud.firestore {
     }
 
     match /questions/{questionId} {
-      allow get, list: if (
-        (resource == null || !('groupId' in resource.data) || resource.data.groupId == null) || 
-        (isSignedIn() && isGroupMember(resource.data.groupId))
-      );
+      allow get, list: if true;
       allow create: if isSignedIn();
       allow update, delete: if isOwner(resource.data.userId);
     }
 
     match /answers/{answerId} {
-      allow get, list: if true; // Inherit question visibility check in app
+      allow get, list: if isSignedIn();
       allow create: if isSignedIn();
       allow update: if isSignedIn() && (
         isOwner(resource.data.userId) || 
@@ -68,6 +65,23 @@ service cloud.firestore {
       allow get: if isSignedIn() && voteId.startsWith(request.auth.uid);
       allow list: if isSignedIn();
       allow create, update, delete: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+    }
+
+    match /chats/{chatId} {
+      allow get, list: if isSignedIn() && (
+        resource.data.type == 'group' || 
+        request.auth.uid in resource.data.participants
+      );
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && (
+        resource.data.type == 'group' || 
+        request.auth.uid in resource.data.participants
+      );
+
+      match /messages/{messageId} {
+        allow get, list: if isSignedIn();
+        allow create: if isSignedIn();
+      }
     }
 
     match /categories/{id} { allow read: if true; }
