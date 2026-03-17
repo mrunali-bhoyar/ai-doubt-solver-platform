@@ -29,6 +29,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { checkQuestionQuality, type CheckQuestionQualityOutput } from "@/ai/flows/check-question-quality-flow";
 import { Badge } from "@/components/ui/badge";
+import { VoiceInput } from "./VoiceInput";
 
 export function AskQuestionDialog({ 
   open, 
@@ -208,17 +209,25 @@ export function AskQuestionDialog({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <Label htmlFor="description">Description</Label>
-              <Button 
-                type="button" 
-                variant="ghost" 
-                size="sm" 
-                onClick={handleCheckQuality}
-                disabled={checkingQuality || !title || !description}
-                className="h-7 text-[10px] font-bold text-primary"
-              >
-                {checkingQuality ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Sparkles className="h-3 w-3 mr-1" />}
-                Quality Check
-              </Button>
+              <div className="flex items-center gap-2">
+                <VoiceInput 
+                  onTranscription={(text) => {
+                    setDescription(prev => prev ? `${prev} ${text}` : text);
+                    setQualityFeedback(null);
+                  }} 
+                />
+                <Button 
+                  type="button" 
+                  variant="ghost" 
+                  size="sm" 
+                  onClick={handleCheckQuality}
+                  disabled={checkingQuality || !title || !description}
+                  className="h-8 text-[10px] font-bold text-primary bg-primary/5 hover:bg-primary/10 rounded-full px-3"
+                >
+                  {checkingQuality ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Sparkles className="h-3 w-3 mr-1" />}
+                  Quality Check
+                </Button>
+              </div>
             </div>
             <Textarea 
               id="description" 

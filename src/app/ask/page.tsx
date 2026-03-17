@@ -23,6 +23,8 @@ import { collection, addDoc, serverTimestamp, updateDoc, doc, increment } from "
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import Image from "next/image";
 import { checkQuestionQuality, type CheckQuestionQualityOutput } from "@/ai/flows/check-question-quality-flow";
+import { Badge } from "@/components/ui/badge";
+import { VoiceInput } from "@/components/questions/VoiceInput";
 
 export default function AskQuestionPage() {
   const { user } = useUser();
@@ -216,17 +218,25 @@ export default function AskQuestionPage() {
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <Label htmlFor="description" className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Problem Details</Label>
-                      <Button 
-                        type="button" 
-                        variant="outline" 
-                        size="sm" 
-                        onClick={handleCheckQuality}
-                        disabled={checkingQuality || !title || !description}
-                        className="rounded-full text-[10px] font-bold h-7 bg-primary/5 hover:bg-primary/10 border-primary/20"
-                      >
-                        {checkingQuality ? <Loader2 className="h-3 w-3 animate-spin mr-2" /> : <Sparkles className="h-3 w-3 mr-2" />}
-                        Check Quality
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        <VoiceInput 
+                          onTranscription={(text) => {
+                            setDescription(prev => prev ? `${prev} ${text}` : text);
+                            setQualityFeedback(null);
+                          }} 
+                        />
+                        <Button 
+                          type="button" 
+                          variant="outline" 
+                          size="sm" 
+                          onClick={handleCheckQuality}
+                          disabled={checkingQuality || !title || !description}
+                          className="rounded-full text-[10px] font-bold h-8 bg-primary/5 hover:bg-primary/10 border-primary/20"
+                        >
+                          {checkingQuality ? <Loader2 className="h-3 w-3 animate-spin mr-2" /> : <Sparkles className="h-3 w-3 mr-2" />}
+                          Check Quality
+                        </Button>
+                      </div>
                     </div>
                     <Textarea 
                       id="description" 
