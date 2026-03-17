@@ -1,46 +1,26 @@
+"use client";
+
 import { Navbar } from "@/components/layout/Navbar";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { QuestionCard } from "@/components/questions/QuestionCard";
 import { TrendingQuestions } from "@/components/questions/TrendingQuestions";
-import { PlaceHolderImages } from "@/lib/placeholder-images";
-import { HelpCircle } from "lucide-react";
-
-const UNANSWERED_DUMMY = [
-  {
-    id: "ua_1",
-    title: "Understanding the difference between let and var in JS",
-    description: "I'm new to ES6 and keep seeing 'let' used everywhere. Why should I use it over 'var'?",
-    category: "Programming",
-    tags: ["#javascript", "#basics"],
-    author: {
-      name: "Student Beta",
-      avatar: PlaceHolderImages.find(img => img.id === 'user1')?.imageUrl,
-      points: 50
-    },
-    votes: 4,
-    answersCount: 0,
-    timestamp: "10 mins ago",
-    isSolved: false
-  },
-  {
-    id: "ua_2",
-    title: "How to calculate the area of a trapezoid?",
-    description: "I have the bases and height but I keep getting the wrong answer. Formula check please!",
-    category: "Mathematics",
-    tags: ["#geometry"],
-    author: {
-      name: "MathLearner",
-      avatar: PlaceHolderImages.find(img => img.id === 'user2')?.imageUrl,
-      points: 12
-    },
-    votes: 2,
-    answersCount: 0,
-    timestamp: "45 mins ago",
-    isSolved: false
-  }
-];
+import { HelpCircle, Loader2 } from "lucide-react";
+import { useFirestore, useCollection, useMemoFirebase } from "@/firebase";
+import { collection, query, where, orderBy } from "firebase/firestore";
 
 export default function UnansweredPage() {
+  const db = useFirestore();
+  
+  const unansweredQuery = useMemoFirebase(() => {
+    return query(
+      collection(db, 'questions'),
+      where('answerCount', '==', 0),
+      orderBy('createdAt', 'desc')
+    );
+  }, [db]);
+
+  const { data: unansweredQuestions, isLoading } = useCollection(unansweredQuery);
+
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
@@ -61,9 +41,13 @@ export default function UnansweredPage() {
             </div>
           </div>
           <div className="space-y-4">
-            {UNANSWERED_DUMMY.map(q => (
-              <QuestionCard key={q.id} question={q} />
-            ))}
+            {isLoading ? (
+              <div className="flex justify-center py-20"><Loader2 className="animate-spin h-10 w-10 text-primary" /></div>
+            ) : unansweredQuestions && unansweredQuestions.length > 0 ? (
+              unansweredQuestions.map(q => <QuestionCard key={q.id} question={q} />)
+            ) : (
+              <div className="text-center py-20 text-muted-foreground">Hooray! No unanswered doubts found.</div>
+            )}
           </div>
         </main>
         <aside className="hidden lg:block lg:col-span-3">

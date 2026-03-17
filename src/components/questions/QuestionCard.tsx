@@ -16,15 +16,51 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
+import { useFirestore, useUser } from "@/firebase";
+import { doc, updateDoc, increment, setDoc, serverTimestamp } from "firebase/firestore";
+import { useToast } from "@/hooks/use-toast";
 
 export function QuestionCard({ question }: { question: any }) {
+  const db = useFirestore();
+  const { user } = useUser();
+  const { toast } = useToast();
+
+  const handleVote = async (e: React.MouseEvent, type: 'upvote' | 'downvote') => {
+    e.preventDefault();
+    if (!user) {
+      toast({ title: "Auth Required", description: "Sign in to vote." });
+      return;
+    }
+
+    const voteId = `${user.uid}_${question.id}_Question`;
+    const voteRef = doc(db, 'votes', voteId);
+
+    try {
+      await setDoc(voteRef, {
+        userId: user.uid,
+        entityId: question.id,
+        entityType: 'Question',
+        voteType: type,
+        createdAt: serverTimestamp()
+      });
+
+      await updateDoc(doc(db, 'questions', question.id), {
+        [type === 'upvote' ? 'upvoteCount' : 'downvoteCount']: increment(1)
+      });
+
+      toast({ title: "Vote Recorded!", description: `Added ${type}.` });
+    } catch (err) {
+      toast({ variant: "destructive", title: "Error", description: "You've already voted on this." });
+    }
+  };
+
   return (
     <Card className="border-none shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden group bg-white rounded-[2rem]">
       <CardHeader className="p-6 pb-2">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <Badge className="bg-primary/5 text-primary border-none rounded-xl px-3 py-1 text-[10px] uppercase font-bold tracking-widest hover:bg-primary/10">
-              {question.category}
+              {question.categoryId}
             </Badge>
             {question.isSolved && (
               <Badge className="bg-green-500/10 text-green-600 hover:bg-green-500/15 border-none rounded-xl px-3 py-1 text-[10px] uppercase font-bold tracking-widest flex gap-1 items-center">
@@ -35,7 +71,7 @@ export function QuestionCard({ question }: { question: any }) {
           </div>
           <div className="flex items-center gap-1 text-[11px] text-muted-foreground font-bold uppercase tracking-wider">
             <Clock className="h-3.5 w-3.5" />
-            {question.timestamp}
+            {question.createdAt?.toDate ? question.createdAt.toDate().toLocaleDateString() : 'Recently'}
           </div>
         </div>
         <Link href={`/questions/${question.id}`}>
@@ -50,7 +86,7 @@ export function QuestionCard({ question }: { question: any }) {
           {question.description}
         </p>
         <div className="flex flex-wrap gap-2">
-          {question.tags.map((tag: string) => (
+          {question.tagIds?.map((tag: string) => (
             <span key={tag} className="text-xs font-bold text-accent bg-accent/5 px-2.5 py-1 rounded-lg">
               {tag}
             </span>
@@ -61,11 +97,23 @@ export function QuestionCard({ question }: { question: any }) {
       <div className="px-6 py-4 border-t bg-secondary/5 flex items-center justify-between">
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-1 bg-white rounded-2xl p-1 border shadow-sm">
-            <Button size="icon" variant="ghost" className="h-8 w-8 rounded-xl text-muted-foreground hover:text-primary hover:bg-primary/5">
+            <Button 
+              size="icon" 
+              variant="ghost" 
+              onClick={(e) => handleVote(e, 'upvote')}
+              className="h-8 w-8 rounded-xl text-muted-foreground hover:text-primary hover:bg-primary/5"
+            >
               <ChevronUp className="h-5 w-5" />
             </Button>
-            <span className="text-sm font-bold min-w-[2rem] text-center">{question.votes}</span>
-            <Button size="icon" variant="ghost" className="h-8 w-8 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/5">
+            <span className="text-sm font-bold min-w-[2rem] text-center">
+              {(question.upvoteCount || 0) - (question.downvoteCount || 0)}
+            </span>
+            <Button 
+              size="icon" 
+              variant="ghost" 
+              onClick={(e) => handleVote(e, 'downvote')}
+              className="h-8 w-8 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/5"
+            >
               <ChevronDown className="h-5 w-5" />
             </Button>
           </div>
@@ -74,44 +122,38 @@ export function QuestionCard({ question }: { question: any }) {
             <div className="p-2 bg-white rounded-xl shadow-sm">
               <MessageSquare className="h-4 w-4" />
             </div>
-            <span className="text-xs font-bold uppercase tracking-wider">{question.answersCount} Answers</span>
+            <span className="text-xs font-bold uppercase tracking-wider">{question.answerCount || 0} Answers</span>
           </Link>
         </div>
 
         <div className="flex items-center gap-3">
           <div className="hidden sm:flex items-center gap-2 pr-4 border-r">
              <Avatar className="h-7 w-7 border-2 border-white shadow-sm">
-                <AvatarImage src={question.author.avatar} />
-                <AvatarFallback>U</AvatarFallback>
+                <AvatarImage src={question.author?.avatar} />
+                <AvatarFallback>{question.author?.name?.[0] || 'U'}</AvatarFallback>
              </Avatar>
              <div className="flex flex-col">
                 <span className="text-[10px] font-bold text-muted-foreground uppercase leading-none mb-0.5">Asked By</span>
-                <span className="text-xs font-bold leading-none">{question.author.name}</span>
+                <span className="text-xs font-bold leading-none">{question.author?.name || 'Anonymous'}</span>
              </div>
-          </div>
-          <div className="flex items-center gap-1">
-             <Button size="icon" variant="ghost" className="h-9 w-9 rounded-xl text-muted-foreground hover:text-primary">
-                <Bookmark className="h-4 w-4" />
-             </Button>
-             <Button size="icon" variant="ghost" className="h-9 w-9 rounded-xl text-muted-foreground hover:text-primary">
-                <Share2 className="h-4 w-4" />
-             </Button>
           </div>
         </div>
       </div>
       
-      <div className="bg-primary/5 px-6 py-3 flex items-center justify-between border-t border-primary/10">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-primary animate-pulse" />
-          <span className="text-[10px] font-bold text-primary uppercase tracking-[0.2em]">
-            AI Solution Available
-          </span>
+      {question.answerCount === 0 && (
+        <div className="bg-primary/5 px-6 py-3 flex items-center justify-between border-t border-primary/10">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-primary animate-pulse" />
+            <span className="text-[10px] font-bold text-primary uppercase tracking-[0.2em]">
+              Help this student out!
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 text-[10px] font-bold text-accent uppercase tracking-widest">
+             <Award className="h-3.5 w-3.5" />
+             +5 Points
+          </div>
         </div>
-        <div className="flex items-center gap-1.5 text-[10px] font-bold text-accent uppercase tracking-widest">
-           <Award className="h-3.5 w-3.5" />
-           Top Choice
-        </div>
-      </div>
+      )}
     </Card>
   );
 }

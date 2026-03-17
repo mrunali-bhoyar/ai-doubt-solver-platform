@@ -1,21 +1,23 @@
+"use client";
+
 import { Navbar } from "@/components/layout/Navbar";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Trophy, Medal, Star, Target } from "lucide-react";
-import { PlaceHolderImages } from "@/lib/placeholder-images";
-
-const leaderboardData = [
-  { name: "John Doe", points: 4500, solved: 120, badge: "Master Solver", avatar: PlaceHolderImages.find(i => i.id === 'user1')?.imageUrl },
-  { name: "Sarah Miller", points: 4200, solved: 98, badge: "Elite Contributor", avatar: PlaceHolderImages.find(i => i.id === 'user2')?.imageUrl },
-  { name: "Alex Johnson", points: 3800, solved: 85, badge: "Expert Helper", avatar: PlaceHolderImages.find(i => i.id === 'user1')?.imageUrl },
-  { name: "Emily White", points: 3100, solved: 72, badge: "Helping Star", avatar: PlaceHolderImages.find(i => i.id === 'user2')?.imageUrl },
-  { name: "Michael Chen", points: 2900, solved: 64, badge: "Problem Solver", avatar: PlaceHolderImages.find(i => i.id === 'user1')?.imageUrl },
-  { name: "Lisa Brown", points: 2500, solved: 51, badge: "Active Member", avatar: PlaceHolderImages.find(i => i.id === 'user2')?.imageUrl },
-];
+import { Trophy, Medal, Star, Loader2 } from "lucide-react";
+import { useFirestore, useCollection, useMemoFirebase } from "@/firebase";
+import { collection, query, orderBy, limit } from "firebase/firestore";
 
 export default function LeaderboardPage() {
+  const db = useFirestore();
+  
+  const leaderboardQuery = useMemoFirebase(() => {
+    return query(collection(db, 'users'), orderBy('points', 'desc'), limit(50));
+  }, [db]);
+
+  const { data: leaderboardData, isLoading } = useCollection(leaderboardQuery);
+
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
@@ -31,16 +33,6 @@ export default function LeaderboardPage() {
               <p className="text-white/80 max-w-md mb-8 leading-relaxed">
                 Join the top solvers and help the community. Top contributors get exclusive SmartDoubt AI badges and early access to new AI features.
               </p>
-              <div className="flex gap-4">
-                <div className="bg-white/20 backdrop-blur-md rounded-2xl p-4 flex-1">
-                  <p className="text-xs font-bold uppercase tracking-widest text-white/70 mb-1">Your Rank</p>
-                  <p className="text-2xl font-headline font-bold">#245</p>
-                </div>
-                <div className="bg-white/20 backdrop-blur-md rounded-2xl p-4 flex-1">
-                  <p className="text-xs font-bold uppercase tracking-widest text-white/70 mb-1">Points</p>
-                  <p className="text-2xl font-headline font-bold">1240</p>
-                </div>
-              </div>
             </div>
 
             <div className="w-full md:w-80 space-y-4">
@@ -64,16 +56,12 @@ export default function LeaderboardPage() {
                       <span className="text-muted-foreground">Best Answer selected</span>
                       <span className="font-bold text-green-600">+15 pts</span>
                     </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground">Upvote received</span>
-                      <span className="font-bold text-green-600">+10 pts</span>
-                    </div>
                   </CardContent>
                </Card>
             </div>
           </div>
 
-          <Card className="border-none shadow-sm overflow-hidden">
+          <Card className="border-none shadow-sm overflow-hidden rounded-3xl">
              <CardContent className="p-0">
                 <div className="overflow-x-auto">
                    <table className="w-full text-left">
@@ -81,14 +69,19 @@ export default function LeaderboardPage() {
                          <tr>
                             <th className="px-6 py-4 text-xs font-bold uppercase text-muted-foreground w-20">Rank</th>
                             <th className="px-6 py-4 text-xs font-bold uppercase text-muted-foreground">Contributor</th>
-                            <th className="px-6 py-4 text-xs font-bold uppercase text-muted-foreground">Solved</th>
                             <th className="px-6 py-4 text-xs font-bold uppercase text-muted-foreground">Points</th>
                             <th className="px-6 py-4 text-xs font-bold uppercase text-muted-foreground">Badge</th>
                          </tr>
                       </thead>
                       <tbody className="divide-y">
-                         {leaderboardData.map((user, idx) => (
-                            <tr key={user.name} className="hover:bg-primary/5 transition-colors group">
+                         {isLoading ? (
+                           <tr>
+                             <td colSpan={4} className="py-20 text-center">
+                               <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
+                             </td>
+                           </tr>
+                         ) : leaderboardData?.map((user, idx) => (
+                            <tr key={user.id} className="hover:bg-primary/5 transition-colors group">
                                <td className="px-6 py-4">
                                   {idx === 0 ? <Medal className="h-6 w-6 text-yellow-500" /> : 
                                    idx === 1 ? <Medal className="h-6 w-6 text-slate-400" /> :
@@ -98,19 +91,18 @@ export default function LeaderboardPage() {
                                <td className="px-6 py-4">
                                   <div className="flex items-center gap-3">
                                      <Avatar className="h-10 w-10 border border-border transition-transform group-hover:scale-105">
-                                        <AvatarImage src={user.avatar} />
+                                        <AvatarImage src={user.photoURL} />
                                         <AvatarFallback>{user.name[0]}</AvatarFallback>
                                      </Avatar>
                                      <span className="text-sm font-bold">{user.name}</span>
                                   </div>
                                </td>
-                               <td className="px-6 py-4 text-sm font-medium">{user.solved}</td>
                                <td className="px-6 py-4">
-                                  <span className="text-sm font-bold text-primary">{user.points.toLocaleString()}</span>
+                                  <span className="text-sm font-bold text-primary">{user.points?.toLocaleString() || 0}</span>
                                </td>
                                <td className="px-6 py-4">
                                   <Badge variant="outline" className="rounded-full bg-white text-[10px] uppercase font-bold tracking-tight">
-                                     {user.badge}
+                                     {user.points > 1000 ? 'Master Solver' : user.points > 500 ? 'Expert Helper' : 'Student'}
                                   </Badge>
                                </td>
                             </tr>
