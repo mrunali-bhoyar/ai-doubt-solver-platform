@@ -5,3 +5,4 @@ import '@/ai/flows/ai-answer-summarization.ts';
 import '@/ai/flows/ai-explain-like-im-5-mode.ts';
 import '@/ai/flows/instant-ai-answer-generation-flow.ts';
 import '@/ai/flows/check-question-quality-flow.ts';
+import '@/ai/flows/generate-revision-notes-flow.ts';
