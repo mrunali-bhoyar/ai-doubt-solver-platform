@@ -1,3 +1,4 @@
+
 "use client";
 
 import { Navbar } from "@/components/layout/Navbar";
@@ -18,7 +19,7 @@ import { useState, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Sparkles, Loader2, Send, Image as ImageIcon, X, AlertCircle, CheckCircle2, ShieldAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useFirestore, useUser, useStorage } from "@/firebase";
+import { useFirestore, useUser, useStorage, useDoc, useMemoFirebase } from "@/firebase";
 import { collection, addDoc, serverTimestamp, updateDoc, doc, increment } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import Image from "next/image";
@@ -27,11 +28,15 @@ import { moderateContent } from "@/ai/flows/content-moderation-flow";
 import { Badge } from "@/components/ui/badge";
 import { VoiceInput } from "@/components/questions/VoiceInput";
 import { ImageOCRScanner } from "@/components/questions/ImageOCRScanner";
+import { format, parseISO, differenceInDays } from "date-fns";
 
 export default function AskQuestionPage() {
   const { user } = useUser();
   const db = useFirestore();
   const storage = useStorage();
+  const userDocRef = useMemoFirebase(() => user ? doc(db, 'users', user.uid) : null, [db, user]);
+  const { data: profile } = useDoc(userDocRef);
+
   const [loading, setLoading] = useState(false);
   const [checkingQuality, setCheckingQuality] = useState(false);
   const [qualityFeedback, setQualityFeedback] = useState<CheckQuestionQualityOutput | null>(null);
@@ -82,6 +87,38 @@ export default function AskQuestionPage() {
       toast({ variant: "destructive", title: "Quality Check Failed", description: "AI agent is unavailable. You can still try to post." });
     } finally {
       setCheckingQuality(false);
+    }
+  };
+
+  const handleStreakUpdate = async () => {
+    if (!user || !profile) return;
+
+    const today = new Date();
+    const todayStr = format(today, 'yyyy-MM-dd');
+    const lastQDateStr = profile.lastQuestionDate;
+
+    if (lastQDateStr === todayStr) return; // Already posted today
+
+    let newQStreak = 1;
+    let bonus = 0;
+
+    if (lastQDateStr) {
+      const lastQ = parseISO(lastQDateStr);
+      const diff = differenceInDays(today, lastQ);
+      if (diff === 1) {
+        newQStreak = (profile.questionStreak || 0) + 1;
+        if (newQStreak % 5 === 0) bonus = 50; // Consistency bonus
+      }
+    }
+
+    await updateDoc(doc(db, 'users', user.uid), {
+      questionStreak: newQStreak,
+      lastQuestionDate: todayStr,
+      points: increment(2 + bonus)
+    });
+
+    if (bonus > 0) {
+      toast({ title: "Consistency Bonus!", description: `You've asked questions for ${newQStreak} days straight! Earned +${bonus} points.` });
     }
   };
 
@@ -146,14 +183,12 @@ export default function AskQuestionPage() {
         }
       });
 
-      // 4. Award points (+2 for asking)
-      await updateDoc(doc(db, 'users', user.uid), {
-        points: increment(2)
-      });
+      // 4. Update streak and points
+      await handleStreakUpdate();
 
       toast({
         title: "Doubt Posted!",
-        description: "Successfully added your question. You earned +2 points!",
+        description: "Successfully added your question. Points updated!",
       });
       router.push(`/questions/${qRef.id}`);
     } catch (error: any) {

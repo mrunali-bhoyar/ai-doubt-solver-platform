@@ -1,3 +1,4 @@
+
 "use client";
 
 import { Navbar } from "@/components/layout/Navbar";
@@ -24,7 +25,9 @@ import {
   Sparkles,
   TrendingUp,
   Target,
-  Lightbulb
+  Lightbulb,
+  Flame,
+  Zap
 } from "lucide-react";
 import { useMemo, useState, useEffect } from "react";
 import { generateLearningSuggestions, type LearningSuggestionsOutput } from "@/ai/flows/generate-learning-suggestions-flow";
@@ -79,7 +82,7 @@ export default function ProfilePage() {
         } catch (error) {
           console.error("Failed to fetch learning insights", error);
         } finally {
-          setLoadingInsights(false);
+          setLearningInsights(false);
         }
       }
     };
@@ -165,8 +168,21 @@ export default function ProfilePage() {
                     </div>
                   </div>
                 </div>
-                <div className="pb-2">
-                  <Button className="rounded-full px-8 bg-primary hover:bg-primary/90">Edit Profile</Button>
+                <div className="pb-2 flex gap-3">
+                  <div className="flex flex-col items-center bg-orange-50 dark:bg-orange-950/20 px-4 py-2 rounded-2xl border border-orange-100 dark:border-orange-900/30">
+                    <div className="flex items-center gap-2 text-orange-600">
+                      <Flame className="h-4 w-4" />
+                      <span className="text-lg font-bold">{profileData.loginStreak || 0}</span>
+                    </div>
+                    <span className="text-[8px] font-black uppercase text-orange-500">Day Login Streak</span>
+                  </div>
+                  <div className="flex flex-col items-center bg-blue-50 dark:bg-blue-950/20 px-4 py-2 rounded-2xl border border-blue-100 dark:border-blue-900/30">
+                    <div className="flex items-center gap-2 text-blue-600">
+                      <Zap className="h-4 w-4" />
+                      <span className="text-lg font-bold">{profileData.questionStreak || 0}</span>
+                    </div>
+                    <span className="text-[8px] font-black uppercase text-blue-500">Question Streak</span>
+                  </div>
                 </div>
               </div>
 

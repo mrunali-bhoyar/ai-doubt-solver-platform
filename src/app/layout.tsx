@@ -1,8 +1,10 @@
+
 import type { Metadata } from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 import { ThemeProvider } from '@/components/theme-provider';
+import { StreakManager } from '@/components/layout/StreakManager';
 
 export const metadata: Metadata = {
   title: 'SmartDoubt AI - AI-Powered Doubt Solving',
@@ -29,6 +31,7 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <FirebaseClientProvider>
+            <StreakManager />
             {children}
             <Toaster />
           </FirebaseClientProvider>

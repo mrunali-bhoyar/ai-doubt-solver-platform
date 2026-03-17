@@ -19,7 +19,8 @@ import {
   MessageCircle,
   Calendar,
   BarChart3,
-  Settings
+  Settings,
+  Flame
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -126,6 +127,23 @@ export function Sidebar() {
           </div>
         )}
       </nav>
+
+      {user && profileData && (
+        <div className="px-4">
+          <div className="flex items-center justify-between p-4 bg-orange-50 dark:bg-orange-950/20 rounded-2xl border border-orange-100 dark:border-orange-900/30">
+            <div className="flex items-center gap-3">
+              <div className="bg-white dark:bg-orange-900/40 p-2 rounded-xl shadow-sm">
+                <Flame className="h-5 w-5 text-orange-500" />
+              </div>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-orange-600 dark:text-orange-400">Streak</p>
+                <p className="text-xl font-headline font-bold text-orange-700 dark:text-orange-300">{profileData.loginStreak || 0} Days</p>
+              </div>
+            </div>
+            {profileData.loginStreak >= 7 && <Star className="h-4 w-4 text-yellow-500 fill-yellow-500" />}
+          </div>
+        </div>
+      )}
 
       {user && myGroups && myGroups.length > 0 && (
         <div className="space-y-4">

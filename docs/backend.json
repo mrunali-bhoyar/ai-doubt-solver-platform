@@ -19,6 +19,11 @@
         "points": { "type": "number" },
         "badgeIds": { "type": "array", "items": { "type": "string" } },
         "groupIds": { "type": "array", "items": { "type": "string" }, "description": "IDs of private groups the user belongs to." },
+        "loginStreak": { "type": "number", "default": 0 },
+        "lastLoginDate": { "type": "string", "format": "date", "description": "YYYY-MM-DD" },
+        "questionStreak": { "type": "number", "default": 0 },
+        "lastQuestionDate": { "type": "string", "format": "date", "description": "YYYY-MM-DD" },
+        "longestStreak": { "type": "number", "default": 0 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -73,7 +78,7 @@
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/backend/entities/User" },
-      "description": "User profiles with group support."
+      "description": "User profiles with group support and streak tracking."
     },
     "/groups/{groupId}": {
       "schema": { "$ref": "#/backend/entities/Group" },
