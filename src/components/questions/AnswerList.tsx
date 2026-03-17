@@ -1,3 +1,4 @@
+
 "use client";
 
 import { 
@@ -17,7 +18,9 @@ import {
   Copy,
   Share2,
   Check,
-  AlertTriangle
+  AlertTriangle,
+  TrendingUp,
+  Star
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -34,7 +37,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useFirestore, useUser, useCollection, useMemoFirebase, useDoc } from "@/firebase";
 import { collection, query, where, orderBy, addDoc, serverTimestamp, doc, updateDoc, increment, setDoc, getDoc } from "firebase/firestore";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import { errorEmitter } from "@/firebase/error-emitter";
@@ -164,15 +167,71 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
   const answersQuery = useMemoFirebase(() => {
     return query(
       collection(db, 'answers'),
-      where('questionId', '==', questionId),
-      orderBy('createdAt', 'desc')
+      where('questionId', '==', questionId)
     );
   }, [db, questionId]);
 
-  const { data: answers, isLoading } = useCollection(answersQuery);
+  const { data: rawAnswers, isLoading } = useCollection(answersQuery);
 
-  const toggleComments = (id: string) => {
-    setShowComments(prev => ({ ...prev, [id]: !prev[id] }));
+  // --- SMART RANKING LOGIC ---
+  const calculateSmartScore = (answer: any) => {
+    let score = (answer.upvoteCount || 0) - (answer.downvoteCount || 0);
+    
+    if (answer.isBestAnswer) score += 100; // Asker's validation
+    if (answer.isOfficial) score += 50;    // Teacher verification
+    if (answer.isAIGenerated) score += 25; // AI Confidence
+    if (answer.plagiarismScore !== undefined && answer.plagiarismScore < 10) score += 10; // Uniqueness bonus
+    
+    return score;
+  };
+
+  const sortedAnswers = useMemo(() => {
+    if (!rawAnswers) return [];
+    return [...rawAnswers].sort((a, b) => calculateSmartScore(b) - calculateSmartScore(a));
+  }, [rawAnswers]);
+
+  const handleMarkAsBest = async (answerId: string) => {
+    if (user?.uid !== questionOwnerId) return;
+
+    try {
+      // 1. Unmark previous best if any
+      const previousBest = sortedAnswers.find(a => a.isBestAnswer);
+      if (previousBest) {
+        await updateDoc(doc(db, 'answers', previousBest.id), { isBestAnswer: false });
+      }
+
+      // 2. Mark new best
+      await updateDoc(doc(db, 'answers', answerId), { isBestAnswer: true });
+      await updateDoc(doc(db, 'questions', questionId), { isSolved: true });
+      
+      toast({ title: "Marked as Best!", description: "The community now knows this is the most helpful solution." });
+    } catch (error: any) {
+      toast({ variant: "destructive", title: "Action Failed", description: error.message });
+    }
+  };
+
+  const handleVote = async (answerId: string, type: 'upvote' | 'downvote') => {
+    if (!user) {
+      toast({ title: "Auth Required" });
+      return;
+    }
+
+    const voteId = `${user.uid}_${answerId}_Answer`;
+    const voteRef = doc(db, 'votes', voteId);
+    
+    setDoc(voteRef, {
+      userId: user.uid,
+      entityId: answerId,
+      entityType: 'Answer',
+      voteType: type,
+      createdAt: serverTimestamp()
+    }).then(() => {
+      updateDoc(doc(db, 'answers', answerId), {
+        [type === 'upvote' ? 'upvoteCount' : 'downvoteCount']: increment(1)
+      });
+    }).catch(() => {
+      toast({ variant: "destructive", title: "Already Voted" });
+    });
   };
 
   const handleCopyAnswer = (answer: any) => {
@@ -238,31 +297,18 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
     setIsSubmitting(true);
 
     try {
-      // 1. AI Content Moderation Check
       const moderation = await moderateContent({ text: newAnswer, contentType: 'answer' });
       if (!moderation.isSafe) {
-        toast({
-          variant: "destructive",
-          title: "Safety Flag",
-          description: moderation.reason || "Your answer violates our academic safety standards.",
-        });
+        toast({ variant: "destructive", title: "Safety Flag", description: moderation.reason || "Your answer violates our academic safety standards." });
         setIsSubmitting(false);
         return;
       }
 
-      // 2. Plagiarism Detection Check
-      const existingAnswersText = (answers || []).map(a => a.content);
-      const plagiarismResult = await checkPlagiarism({ 
-        newAnswer, 
-        existingAnswers: existingAnswersText 
-      });
+      const existingAnswersText = (rawAnswers || []).map(a => a.content);
+      const plagiarismResult = await checkPlagiarism({ newAnswer, existingAnswers: existingAnswersText });
 
       if (plagiarismResult.isPlagiarized) {
-        toast({
-          variant: "destructive",
-          title: "Duplicate Content Detected",
-          description: `AI detected ${plagiarismResult.similarityScore}% similarity with an existing answer. Please provide a unique explanation.`,
-        });
+        toast({ variant: "destructive", title: "Duplicate Content Detected", description: `AI detected ${plagiarismResult.similarityScore}% similarity with an existing answer.` });
         setIsSubmitting(false);
         return;
       }
@@ -289,17 +335,10 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
 
       addDoc(collection(db, 'answers'), answerData)
         .then(async () => {
-          updateDoc(doc(db, 'users', user.uid), { points: increment(isTeacher ? 20 : 5) }).catch(() => {});
-          updateDoc(doc(db, 'questions', questionId), { answerCount: increment(1) }).catch(() => {});
+          updateDoc(doc(db, 'users', user.uid), { points: increment(isTeacher ? 20 : 5) });
+          updateDoc(doc(db, 'questions', questionId), { answerCount: increment(1) });
           setNewAnswer("");
           toast({ title: isTeacher ? "Official Solution Published!" : "Answer Posted!" });
-        })
-        .catch(async (e) => {
-          errorEmitter.emit('permission-error', new FirestorePermissionError({
-            path: 'answers',
-            operation: 'create',
-            requestResourceData: answerData
-          }));
         })
         .finally(() => setIsSubmitting(false));
     } catch (e) {
@@ -311,24 +350,41 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
 
   return (
     <div className="space-y-6">
+      <div className="flex items-center justify-between px-2">
+        <h3 className="text-sm font-black uppercase tracking-[0.2em] text-muted-foreground flex items-center gap-2">
+          <TrendingUp className="h-4 w-4" />
+          Smart Sorted Results
+        </h3>
+        <Badge variant="outline" className="rounded-full bg-secondary/30 border-none text-[9px] font-bold">
+          Weighted by Votes & Verifications
+        </Badge>
+      </div>
+
       <div className="space-y-4">
-        {answers?.map((answer) => (
-          <Card key={answer.id} id={`answer-${answer.id}`} className={`border-none shadow-sm relative overflow-hidden transition-all ${answer.isBestAnswer ? 'ring-2 ring-green-500 bg-green-50/30' : answer.isOfficial ? 'ring-2 ring-primary bg-primary/5' : answer.isTrusted ? 'ring-2 ring-primary/20 bg-primary/5' : 'bg-white'}`}>
+        {sortedAnswers.map((answer, index) => (
+          <Card key={answer.id} id={`answer-${answer.id}`} className={`border-none shadow-sm relative overflow-hidden transition-all duration-500 ${answer.isBestAnswer ? 'ring-2 ring-green-500 bg-green-50/30' : answer.isOfficial ? 'ring-2 ring-primary bg-primary/5' : 'bg-white'}`}>
             {answer.isBestAnswer && (
-              <div className="absolute top-0 right-0 bg-green-500 text-white px-4 py-1.5 rounded-bl-2xl text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-lg">
+              <div className="absolute top-0 right-0 bg-green-500 text-white px-4 py-1.5 rounded-bl-2xl text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-lg z-10">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 Best Answer
+              </div>
+            )}
+            
+            {index === 0 && !answer.isBestAnswer && !answer.isOfficial && (
+              <div className="absolute top-0 right-0 bg-accent text-white px-4 py-1.5 rounded-bl-2xl text-[9px] font-bold uppercase tracking-widest flex items-center gap-1.5 shadow-md z-10">
+                <Star className="h-3 w-3 fill-current" />
+                Top Ranked
               </div>
             )}
             
             <CardContent className="p-6">
               <div className="flex gap-6">
                 <div className="flex flex-col items-center gap-2">
-                  <Button variant="ghost" size="icon" className="h-10 w-10 rounded-xl hover:bg-primary/10">
+                  <Button variant="ghost" size="icon" onClick={() => handleVote(answer.id, 'upvote')} className="h-10 w-10 rounded-xl hover:bg-primary/10">
                     <ChevronUp className="h-6 w-6" />
                   </Button>
                   <span className="text-lg font-bold">{(answer.upvoteCount || 0) - (answer.downvoteCount || 0)}</span>
-                  <Button variant="ghost" size="icon" className="h-10 w-10 rounded-xl hover:bg-destructive/10">
+                  <Button variant="ghost" size="icon" onClick={() => handleVote(answer.id, 'downvote')} className="h-10 w-10 rounded-xl hover:bg-destructive/10">
                     <ChevronDown className="h-6 w-6" />
                   </Button>
                 </div>
@@ -343,22 +399,34 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
                       <div>
                         <div className="flex items-center gap-2">
                           <p className="text-sm font-bold leading-none">{answer.author?.name || 'Anonymous Solver'}</p>
-                          {answer.author?.role === 'teacher' && <Badge className="bg-primary text-white text-[8px] h-4">TEACHER</Badge>}
+                          {answer.author?.role === 'teacher' && <Badge className="bg-primary text-white text-[8px] h-4 border-none">TEACHER</Badge>}
+                          {answer.isOfficial && <Badge className="bg-indigo-600 text-white text-[8px] h-4 border-none">OFFICIAL</Badge>}
                         </div>
                         <div className="flex items-center gap-2 mt-1">
-                          <span className="text-[10px] text-muted-foreground font-bold uppercase">
+                          <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-tight">
                             {answer.createdAt?.toDate ? answer.createdAt.toDate().toLocaleDateString() : 'Recently'}
                           </span>
-                          {answer.plagiarismScore > 0 && (
-                            <div className="flex items-center gap-1 text-[8px] font-black uppercase text-orange-500 bg-orange-50 px-1.5 rounded">
-                               <AlertTriangle className="h-2 w-2" />
-                               Verified Unique
+                          {answer.plagiarismScore < 10 && (
+                            <div className="flex items-center gap-1 text-[8px] font-black uppercase text-green-600 bg-green-50 px-1.5 py-0.5 rounded">
+                               <ShieldCheck className="h-2 w-2" />
+                               Unique Content
                             </div>
                           )}
                         </div>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
+                      {user?.uid === questionOwnerId && !answer.isBestAnswer && (
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          onClick={() => handleMarkAsBest(answer.id)}
+                          className="rounded-full h-8 px-3 text-[10px] font-bold border-green-200 text-green-600 hover:bg-green-50"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />
+                          Mark as Best
+                        </Button>
+                      )}
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="sm" className="rounded-full h-8 px-3 text-[10px] font-bold gap-1.5 hover:bg-secondary">
@@ -372,17 +440,6 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
                           <DropdownMenuItem onClick={() => handleTranslateAnswer(answer.id, answer.content, "marathi")} className="cursor-pointer">मराठी (Marathi)</DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
-                      {user?.uid !== answer.userId && (
-                        <Button 
-                          variant="ghost" 
-                          size="sm" 
-                          onClick={() => startPrivateChat(answer.userId)}
-                          className="rounded-full text-[10px] font-bold h-8 text-primary hover:bg-primary/5"
-                        >
-                          <MessageCircle className="h-3.5 w-3.5 mr-1.5" />
-                          Chat
-                        </Button>
-                      )}
                     </div>
                   </div>
 
@@ -408,25 +465,24 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
                         <MessageSquare className="h-3 w-3 mr-1" />
                         {showComments[answer.id] ? "Hide Discussion" : "Discuss"}
                       </Button>
+                      {user?.uid !== answer.userId && (
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          onClick={() => startPrivateChat(answer.userId)}
+                          className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground hover:text-primary"
+                        >
+                          <MessageCircle className="h-3 w-3 mr-1" />
+                          Chat with Solver
+                        </Button>
+                      )}
                     </div>
                     
                     <div className="flex items-center gap-2">
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        onClick={() => handleCopyAnswer(answer)}
-                        className="h-8 w-8 rounded-lg text-muted-foreground hover:bg-secondary"
-                        title="Copy Answer"
-                      >
+                      <Button variant="ghost" size="icon" onClick={() => handleCopyAnswer(answer)} className="h-8 w-8 rounded-lg text-muted-foreground hover:bg-secondary">
                         {copiedId === answer.id ? <Check className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5" />}
                       </Button>
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        onClick={() => handleShareAnswer(answer.id)}
-                        className="h-8 w-8 rounded-lg text-muted-foreground hover:bg-secondary"
-                        title="Share Link to Answer"
-                      >
+                      <Button variant="ghost" size="icon" onClick={() => handleShareAnswer(answer.id)} className="h-8 w-8 rounded-lg text-muted-foreground hover:bg-secondary">
                         <Share2 className="h-3.5 w-3.5" />
                       </Button>
                     </div>
@@ -447,13 +503,13 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
                <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Contribute a Solution</Label>
                <div className="flex items-center gap-2 opacity-60">
                   <ShieldAlert className="h-3 w-3" />
-                  <span className="text-[8px] font-bold uppercase tracking-tighter">AI Integrity Guard Active</span>
+                  <span className="text-[8px] font-bold uppercase tracking-tighter">Smart Ranking Score Analysis Active</span>
                </div>
             </div>
             <Textarea 
               value={newAnswer}
               onChange={(e) => setNewAnswer(e.target.value)}
-              placeholder="Provide a unique, step-by-step solution..." 
+              placeholder="Provide a unique, step-by-step solution. Clear explanations earn higher rank!" 
               className="min-h-[120px] resize-none border-none bg-secondary/20 rounded-2xl p-4"
             />
             <div className="flex items-center justify-end">
