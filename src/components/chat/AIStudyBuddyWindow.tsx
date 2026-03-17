@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useUser, useFirestore, useCollection, useDoc, useMemoFirebase } from "@/firebase";
@@ -8,7 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Send, Loader2, BrainCircuit, Sparkles, RefreshCcw, Info } from "lucide-digit";
+import { Send, Loader2, BrainCircuit, Sparkles, RefreshCcw, Info } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { aiStudyBuddyChat } from "@/ai/flows/ai-study-buddy-flow";
 import { errorEmitter } from "@/firebase/error-emitter";
