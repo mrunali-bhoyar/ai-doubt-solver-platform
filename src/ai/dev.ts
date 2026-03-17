@@ -11,3 +11,4 @@ import '@/ai/flows/generate-quiz-flow.ts';
 import '@/ai/flows/extract-text-from-image-flow.ts';
 import '@/ai/flows/content-moderation-flow.ts';
 import '@/ai/flows/translate-content-flow.ts';
+import '@/ai/flows/generate-study-plan-flow.ts';
