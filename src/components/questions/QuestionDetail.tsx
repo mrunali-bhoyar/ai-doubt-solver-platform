@@ -11,7 +11,7 @@ import {
   Pencil,
   Trash2,
   AlertCircle,
-  Copy
+  Gamepad2
 } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,7 @@ import { useFirestore, useDoc, useMemoFirebase, useUser } from "@/firebase";
 import { doc, updateDoc, increment, setDoc, serverTimestamp, deleteDoc } from "firebase/firestore";
 import { AIAnswerSection } from "./AIAnswerSection";
 import { EditQuestionDialog } from "./EditQuestionDialog";
+import { QuizMode } from "./QuizMode";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -40,6 +41,7 @@ export function QuestionDetail({ id }: { id: string }) {
   const { toast } = useToast();
   const router = useRouter();
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [isQuizOpen, setIsQuizOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   
   const questionRef = useMemoFirebase(() => doc(db, 'questions', id), [db, id]);
@@ -139,11 +141,17 @@ export function QuestionDetail({ id }: { id: string }) {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={() => setIsQuizOpen(true)}
+                className="rounded-full h-10 px-4 border-accent text-accent hover:bg-accent hover:text-white font-bold transition-all gap-2"
+              >
+                <Gamepad2 className="h-4 w-4" />
+                Practice Quiz
+              </Button>
               <Button size="icon" variant="outline" onClick={handleShare} className="h-10 w-10 rounded-full border-border hover:bg-secondary">
                 <Share2 className="h-4 w-4" />
-              </Button>
-              <Button size="icon" variant="outline" className="h-10 w-10 rounded-full border-border hover:bg-secondary">
-                <Bookmark className="h-4 w-4" />
               </Button>
               {isOwner && (
                 <DropdownMenu>
@@ -243,6 +251,14 @@ export function QuestionDetail({ id }: { id: string }) {
         question={question} 
         open={isEditDialogOpen} 
         onOpenChange={setIsEditDialogOpen} 
+      />
+
+      <QuizMode 
+        questionTitle={question.title}
+        questionDescription={question.description}
+        subject={question.categoryId}
+        open={isQuizOpen}
+        onOpenChange={setIsQuizOpen}
       />
 
       <div className="flex items-center gap-3 p-4 bg-accent/5 border border-accent/10 rounded-2xl text-accent">
