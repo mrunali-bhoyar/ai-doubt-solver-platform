@@ -143,7 +143,7 @@ export function QuestionDetail({ id }: { id: string }) {
               <Avatar className="h-12 w-12 border-2 border-white shadow-sm">
                 <AvatarImage src={question.author?.avatar || ''} />
                 <AvatarFallback>{question.author?.name?.[0] || 'U'}</AvatarFallback>
-              </div>
+              </Avatar>
               <div>
                 <p className="text-sm font-bold">{question.author?.name || 'Anonymous'}</p>
                 <p className="text-[11px] text-muted-foreground flex items-center gap-1 font-medium">
