@@ -16,7 +16,8 @@ import {
   Languages,
   Copy,
   Share2,
-  Check
+  Check,
+  AlertTriangle
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,7 @@ import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
 import { moderateContent } from "@/ai/flows/content-moderation-flow";
 import { translateContent } from "@/ai/flows/translate-content-flow";
+import { checkPlagiarism } from "@/ai/flows/check-plagiarism-flow";
 
 interface AnswerListProps {
   questionId: string;
@@ -236,6 +238,7 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
     setIsSubmitting(true);
 
     try {
+      // 1. AI Content Moderation Check
       const moderation = await moderateContent({ text: newAnswer, contentType: 'answer' });
       if (!moderation.isSafe) {
         toast({
@@ -247,11 +250,29 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
         return;
       }
 
+      // 2. Plagiarism Detection Check
+      const existingAnswersText = (answers || []).map(a => a.content);
+      const plagiarismResult = await checkPlagiarism({ 
+        newAnswer, 
+        existingAnswers: existingAnswersText 
+      });
+
+      if (plagiarismResult.isPlagiarized) {
+        toast({
+          variant: "destructive",
+          title: "Duplicate Content Detected",
+          description: `AI detected ${plagiarismResult.similarityScore}% similarity with an existing answer. Please provide a unique explanation.`,
+        });
+        setIsSubmitting(false);
+        return;
+      }
+
       const answerData = {
         questionId,
         userId: user.uid,
         questionOwnerId,
         content: newAnswer,
+        plagiarismScore: plagiarismResult.similarityScore,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
         upvoteCount: 0,
@@ -328,6 +349,12 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
                           <span className="text-[10px] text-muted-foreground font-bold uppercase">
                             {answer.createdAt?.toDate ? answer.createdAt.toDate().toLocaleDateString() : 'Recently'}
                           </span>
+                          {answer.plagiarismScore > 0 && (
+                            <div className="flex items-center gap-1 text-[8px] font-black uppercase text-orange-500 bg-orange-50 px-1.5 rounded">
+                               <AlertTriangle className="h-2 w-2" />
+                               Verified Unique
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -420,13 +447,13 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
                <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Contribute a Solution</Label>
                <div className="flex items-center gap-2 opacity-60">
                   <ShieldAlert className="h-3 w-3" />
-                  <span className="text-[8px] font-bold uppercase tracking-tighter">Moderation Active</span>
+                  <span className="text-[8px] font-bold uppercase tracking-tighter">AI Integrity Guard Active</span>
                </div>
             </div>
             <Textarea 
               value={newAnswer}
               onChange={(e) => setNewAnswer(e.target.value)}
-              placeholder="Provide a step-by-step solution..." 
+              placeholder="Provide a unique, step-by-step solution..." 
               className="min-h-[120px] resize-none border-none bg-secondary/20 rounded-2xl p-4"
             />
             <div className="flex items-center justify-end">

@@ -12,3 +12,4 @@ import '@/ai/flows/extract-text-from-image-flow.ts';
 import '@/ai/flows/content-moderation-flow.ts';
 import '@/ai/flows/translate-content-flow.ts';
 import '@/ai/flows/generate-study-plan-flow.ts';
+import '@/ai/flows/check-plagiarism-flow.ts';
