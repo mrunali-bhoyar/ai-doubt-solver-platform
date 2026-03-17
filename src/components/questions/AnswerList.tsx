@@ -13,7 +13,10 @@ import {
   Award,
   MessageCircle,
   ShieldAlert,
-  Languages
+  Languages,
+  Copy,
+  Share2,
+  Check
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -21,6 +24,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { 
   DropdownMenu, 
   DropdownMenuContent, 
@@ -153,6 +157,7 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
   const [showComments, setShowComments] = useState<Record<string, boolean>>({});
   const [translations, setTranslations] = useState<Record<string, string>>({});
   const [isTranslating, setIsTranslating] = useState<Record<string, boolean>>({});
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const answersQuery = useMemoFirebase(() => {
     return query(
@@ -166,6 +171,19 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
 
   const toggleComments = (id: string) => {
     setShowComments(prev => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const handleCopyAnswer = (answer: any) => {
+    navigator.clipboard.writeText(answer.content);
+    setCopiedId(answer.id);
+    toast({ title: "Copied!", description: "Answer content copied to clipboard." });
+    setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const handleShareAnswer = (answerId: string) => {
+    const url = `${window.location.origin}/questions/${questionId}#answer-${answerId}`;
+    navigator.clipboard.writeText(url);
+    toast({ title: "Link Copied!", description: "Link to this specific answer is now in your clipboard." });
   };
 
   const handleTranslateAnswer = async (answerId: string, text: string, lang: "hindi" | "marathi") => {
@@ -274,7 +292,7 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
     <div className="space-y-6">
       <div className="space-y-4">
         {answers?.map((answer) => (
-          <Card key={answer.id} className={`border-none shadow-sm relative overflow-hidden transition-all ${answer.isBestAnswer ? 'ring-2 ring-green-500 bg-green-50/30' : answer.isOfficial ? 'ring-2 ring-primary bg-primary/5' : answer.isTrusted ? 'ring-2 ring-primary/20 bg-primary/5' : 'bg-white'}`}>
+          <Card key={answer.id} id={`answer-${answer.id}`} className={`border-none shadow-sm relative overflow-hidden transition-all ${answer.isBestAnswer ? 'ring-2 ring-green-500 bg-green-50/30' : answer.isOfficial ? 'ring-2 ring-primary bg-primary/5' : answer.isTrusted ? 'ring-2 ring-primary/20 bg-primary/5' : 'bg-white'}`}>
             {answer.isBestAnswer && (
               <div className="absolute top-0 right-0 bg-green-500 text-white px-4 py-1.5 rounded-bl-2xl text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-lg">
                 <CheckCircle2 className="h-3.5 w-3.5" />
@@ -352,16 +370,39 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-4">
-                    <Button 
-                      variant="ghost" 
-                      size="sm" 
-                      onClick={() => toggleComments(answer.id)}
-                      className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground hover:text-primary"
-                    >
-                      <MessageSquare className="h-3 w-3 mr-1" />
-                      {showComments[answer.id] ? "Hide Discussion" : "Discuss"}
-                    </Button>
+                  <div className="flex items-center justify-between pt-4 border-t border-border/30">
+                    <div className="flex items-center gap-4">
+                      <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        onClick={() => toggleComments(answer.id)}
+                        className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground hover:text-primary"
+                      >
+                        <MessageSquare className="h-3 w-3 mr-1" />
+                        {showComments[answer.id] ? "Hide Discussion" : "Discuss"}
+                      </Button>
+                    </div>
+                    
+                    <div className="flex items-center gap-2">
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        onClick={() => handleCopyAnswer(answer)}
+                        className="h-8 w-8 rounded-lg text-muted-foreground hover:bg-secondary"
+                        title="Copy Answer"
+                      >
+                        {copiedId === answer.id ? <Check className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5" />}
+                      </Button>
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        onClick={() => handleShareAnswer(answer.id)}
+                        className="h-8 w-8 rounded-lg text-muted-foreground hover:bg-secondary"
+                        title="Share Link to Answer"
+                      >
+                        <Share2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
                   </div>
 
                   {showComments[answer.id] && <CommentSection answerId={answer.id} />}
