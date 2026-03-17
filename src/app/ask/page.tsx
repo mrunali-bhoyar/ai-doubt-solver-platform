@@ -14,23 +14,47 @@ import {
   SelectTrigger, 
   SelectValue 
 } from "@/components/ui/select";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { Sparkles, Loader2, Send, Info } from "lucide-react";
+import { Sparkles, Loader2, Send, Image as ImageIcon, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useFirestore, useUser } from "@/firebase";
+import { useFirestore, useUser, useStorage } from "@/firebase";
 import { collection, addDoc, serverTimestamp, updateDoc, doc, increment } from "firebase/firestore";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import Image from "next/image";
 
 export default function AskQuestionPage() {
   const { user } = useUser();
   const db = useFirestore();
+  const storage = useStorage();
   const [loading, setLoading] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("science");
   const [tags, setTags] = useState("");
+  const [images, setImages] = useState<File[]>([]);
+  const [previews, setPreviews] = useState<string[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const router = useRouter();
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      const newFiles = Array.from(e.target.files);
+      setImages(prev => [...prev, ...newFiles]);
+      
+      const newPreviews = newFiles.map(file => URL.createObjectURL(file));
+      setPreviews(prev => [...prev, ...newPreviews]);
+    }
+  };
+
+  const removeImage = (index: number) => {
+    setImages(prev => prev.filter((_, i) => i !== index));
+    setPreviews(prev => {
+      URL.revokeObjectURL(prev[index]);
+      return prev.filter((_, i) => i !== index);
+    });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,9 +66,20 @@ export default function AskQuestionPage() {
 
     setLoading(true);
     try {
+      // 1. Upload Images to Storage
+      const imageURLs: string[] = [];
+      for (const image of images) {
+        const imageRef = ref(storage, `questions/${user.uid}/${Date.now()}_${image.name}`);
+        const snapshot = await uploadBytes(imageRef, image);
+        const url = await getDownloadURL(snapshot.ref);
+        imageURLs.push(url);
+      }
+
+      // 2. Save Question to Firestore
       const qRef = await addDoc(collection(db, 'questions'), {
         title,
         description,
+        imageURLs,
         categoryId: category,
         tagIds: tags.split(' ').filter(t => t.startsWith('#')),
         userId: user.uid,
@@ -61,7 +96,7 @@ export default function AskQuestionPage() {
         }
       });
 
-      // Award points (+2 for asking)
+      // 3. Award points (+2 for asking)
       await updateDoc(doc(db, 'users', user.uid), {
         points: increment(2)
       });
@@ -155,6 +190,53 @@ export default function AskQuestionPage() {
                       className="min-h-[200px] resize-none rounded-2xl text-base border-2 p-4"
                       required
                     />
+                  </div>
+
+                  <div className="space-y-3">
+                    <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Reference Photos</Label>
+                    <div 
+                      onClick={() => fileInputRef.current?.click()}
+                      className="border-2 border-dashed border-border rounded-2xl p-8 flex flex-col items-center justify-center gap-3 hover:border-primary/50 hover:bg-primary/5 transition-all cursor-pointer group"
+                    >
+                      <div className="bg-secondary p-3 rounded-full group-hover:bg-primary/10 group-hover:text-primary transition-colors">
+                        <ImageIcon className="h-6 w-6" />
+                      </div>
+                      <div className="text-center">
+                        <p className="text-sm font-bold">Click to upload photos</p>
+                        <p className="text-xs text-muted-foreground">Support for diagrams, equations, and code snippets</p>
+                      </div>
+                      <input 
+                        type="file" 
+                        ref={fileInputRef} 
+                        onChange={handleImageChange} 
+                        multiple 
+                        accept="image/*" 
+                        className="hidden" 
+                      />
+                    </div>
+
+                    {previews.length > 0 && (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-4">
+                        {previews.map((src, index) => (
+                          <div key={src} className="relative aspect-square rounded-xl overflow-hidden border group">
+                            <Image 
+                              src={src} 
+                              alt="Preview" 
+                              fill 
+                              className="object-cover"
+                              data-ai-hint="academic document"
+                            />
+                            <button 
+                              type="button"
+                              onClick={() => removeImage(index)}
+                              className="absolute top-1 right-1 bg-black/50 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>

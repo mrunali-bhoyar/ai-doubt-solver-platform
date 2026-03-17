@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect } from "react";
@@ -19,9 +18,10 @@ interface AIAnswerSectionProps {
   questionText: string;
   questionOwnerId: string;
   subject?: string;
+  questionImage?: string;
 }
 
-export function AIAnswerSection({ questionId, questionText, questionOwnerId, subject }: AIAnswerSectionProps) {
+export function AIAnswerSection({ questionId, questionText, questionOwnerId, subject, questionImage }: AIAnswerSectionProps) {
   const { user } = useUser();
   const [aiAnswer, setAiAnswer] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -111,7 +111,8 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
     try {
       const result = await instantAIAnswerGeneration({
         questionText,
-        subject
+        subject,
+        questionImage
       });
       setAiAnswer(result.answer);
       setMode("standard");

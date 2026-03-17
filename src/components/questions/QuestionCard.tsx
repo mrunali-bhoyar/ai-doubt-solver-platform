@@ -7,7 +7,8 @@ import {
   Clock, 
   CheckCircle2, 
   Sparkles,
-  Award
+  Award,
+  Image as ImageIcon
 } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -79,6 +80,12 @@ export function QuestionCard({ question }: { question: any }) {
               <Badge className="bg-green-500/10 text-green-600 hover:bg-green-500/15 border-none rounded-xl px-3 py-1 text-[10px] uppercase font-bold tracking-widest flex gap-1 items-center">
                 <CheckCircle2 className="h-3 w-3" />
                 Solved
+              </Badge>
+            )}
+            {question.imageURLs && question.imageURLs.length > 0 && (
+              <Badge variant="outline" className="border-border text-muted-foreground rounded-xl px-2 py-1 text-[9px] uppercase font-bold flex gap-1 items-center">
+                <ImageIcon className="h-2.5 w-2.5" />
+                Photo
               </Badge>
             )}
           </div>

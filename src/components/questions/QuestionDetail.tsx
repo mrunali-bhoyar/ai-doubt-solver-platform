@@ -31,6 +31,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
+import Image from "next/image";
 
 export function QuestionDetail({ id }: { id: string }) {
   const db = useFirestore();
@@ -194,11 +195,28 @@ export function QuestionDetail({ id }: { id: string }) {
                 ))}
               </div>
 
+              {question.imageURLs && question.imageURLs.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {question.imageURLs.map((url: string, index: number) => (
+                    <div key={index} className="relative aspect-video rounded-2xl overflow-hidden border shadow-sm group cursor-pointer hover:shadow-md transition-shadow">
+                      <Image 
+                        src={url} 
+                        alt={`Question attachment ${index + 1}`} 
+                        fill 
+                        className="object-contain bg-secondary/10"
+                        data-ai-hint="question diagram"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <AIAnswerSection 
                 questionId={id} 
                 questionText={question.description} 
                 questionOwnerId={question.userId}
-                subject={question.categoryId} 
+                subject={question.categoryId}
+                questionImage={question.imageURLs?.[0]}
               />
               
             </div>
