@@ -70,6 +70,19 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "type", "updatedAt"]
+    },
+    "AIChat": {
+      "title": "AIChat",
+      "type": "object",
+      "description": "A continuous learning session with the AI Study Buddy.",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "topic": { "type": "string" },
+        "lastMessage": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "updatedAt"]
     }
   },
   "auth": {
@@ -95,6 +108,14 @@
     "/chats/{chatId}/messages/{messageId}": {
       "schema": { "type": "object" },
       "description": "Messages within a specific chat."
+    },
+    "/ai_chats/{chatId}": {
+      "schema": { "$ref": "#/backend/entities/AIChat" },
+      "description": "Conversational AI tutoring sessions."
+    },
+    "/ai_chats/{chatId}/messages/{messageId}": {
+      "schema": { "type": "object" },
+      "description": "Individual messages in an AI chat session."
     }
   }
 }

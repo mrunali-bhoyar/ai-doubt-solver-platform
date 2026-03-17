@@ -21,7 +21,8 @@ import {
   BarChart3,
   Settings,
   Flame,
-  ShieldAlert
+  ShieldAlert,
+  BrainCircuit
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +35,7 @@ import { usePathname } from "next/navigation";
 
 const navItems = [
   { icon: LayoutDashboard, label: "Feed", href: "/" },
+  { icon: BrainCircuit, label: "AI Study Buddy", href: "/ai-study-buddy", badge: "NEW" },
   { icon: MessageCircle, label: "Discussions", href: "/chat" },
   { icon: Calendar, label: "Study Planner", href: "/study-planner" },
   { icon: HelpCircle, label: "Unanswered", href: "/unanswered" },
@@ -147,6 +149,9 @@ export function Sidebar() {
               <item.icon className={`h-5 w-5 ${pathname === item.href ? 'text-white' : 'text-muted-foreground group-hover:text-primary'}`} />
               <span>{item.label}</span>
             </div>
+            {item.badge && (
+              <Badge className="bg-accent text-[8px] h-4 px-1.5 border-none font-black animate-pulse">{item.badge}</Badge>
+            )}
           </Link>
         ))}
       </nav>

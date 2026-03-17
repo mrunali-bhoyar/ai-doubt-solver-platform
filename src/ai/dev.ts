@@ -1,3 +1,4 @@
+
 import { config } from 'dotenv';
 config();
 
@@ -13,3 +14,4 @@ import '@/ai/flows/content-moderation-flow.ts';
 import '@/ai/flows/translate-content-flow.ts';
 import '@/ai/flows/generate-study-plan-flow.ts';
 import '@/ai/flows/check-plagiarism-flow.ts';
+import '@/ai/flows/ai-study-buddy-flow.ts';
