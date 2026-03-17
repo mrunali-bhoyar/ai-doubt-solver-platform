@@ -3,134 +3,65 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * SMARTDOUBT AI - SECURITY RULES DOCUMENTATION
-     *
-     * CORE PHILOSOPHY:
-     * This ruleset implements a strict user-ownership model for content modification while ensuring 
-     * academic content (questions, answers, comments) remains publicly accessible for reading.
-     * Authorization is decentralized to minimize latency and cost.
-     *
-     * DATA STRUCTURE:
-     * - User-specific private data (Notifications) is nested under /users/{userId}.
-     * - Global entities (Questions, Answers, Comments, Votes) are stored in top-level collections.
-     * - Administrative metadata (Categories, Tags, Badges) are read-only for standard users.
-     *
-     * DENORMALIZATION FOR AUTHORIZATION:
-     * - 'userId' is present on all user-generated content to avoid 'get()' calls during ownership checks.
-     * - 'questionOwnerId' is denormalized onto 'Answer' documents. This allows the Question Owner 
-     *   to mark a "Best Answer" using a single, high-performance rule without looking up the parent question.
-     *
-     * KEY SECURITY DECISIONS:
-     * - Public Read Access: Questions, Answers, and Comments are readable by anyone to facilitate learning.
-     * - User Profiles: Readable by anyone to support global leaderboards and contributor discovery.
-     * - Strict Write Access: Only the original author can edit or delete their content.
-     * - Unique Voting: The 'votes' collection uses composite IDs (userId_entityId) to prevent duplicates 
-     *   at the database level.
+     * SMARTDOUBT AI - SECURITY RULES
+     * 
+     * PUBLIC READ: Questions, Answers, Comments, Users, Categories, Tags, Badges.
+     * PRIVATE WRITE: Only owners can create/edit/delete their own data.
      */
-
-    // --- GLOBAL HELPER FUNCTIONS ---
 
     function isSignedIn() {
       return request.auth != null;
     }
 
     function isOwner(userId) {
-      return request.auth.uid == userId;
+      return request.auth != null && request.auth.uid == userId;
     }
 
-    // Ensures the document exists and the requester owns it
-    function isExistingOwner(ownerId) {
-      return resource != null && ownerId == request.auth.uid;
-    }
-
-    // --- COLLECTION RULES ---
-
-    /**
-     * @description Rules for the User profile. Profiles are publicly readable for leaderboards.
-     * @path /users/{userId}
-     * @allow (get, list) for all users to support community leaderboard.
-     * @allow (create) if auth.uid matches path ID. (update) if auth.uid matches existing userId.
-     * @deny (delete) if user is not authorized.
-     */
+    // --- USERS ---
     match /users/{userId} {
-      allow get, list: if true;
-      allow create: if isOwner(userId);
-      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
-      allow delete: if false;
-
-      /**
-       * @description User-specific notifications. Authorization is derived from the parent path.
-       * @path /users/{userId}/notifications/{notificationId}
-       * @allow (get, list) if auth.uid matches userId in path.
-       * @deny (create) if user is not signed in.
-       */
+      allow read: if true;
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow update: if isOwner(userId);
+      
       match /notifications/{notificationId} {
-        allow get, list: if isOwner(userId);
+        allow read: if isOwner(userId);
         allow create: if isSignedIn();
         allow update, delete: if isOwner(userId);
       }
     }
 
-    /**
-     * @description Academic questions. Publicly readable, but only the author can modify.
-     * @path /questions/{questionId}
-     * @allow (create) if userId in data matches auth.uid. (update) if auth.uid matches author.
-     */
+    // --- QUESTIONS ---
     match /questions/{questionId} {
-      allow get, list: if true;
+      allow read: if true;
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if isExistingOwner(resource.data.userId) && request.resource.data.userId == resource.data.userId;
+      allow update, delete: if isOwner(resource.data.userId);
     }
 
-    /**
-     * @description Answers to questions. Special logic allows question owners to mark "Best Answer".
-     * @path /answers/{answerId}
-     */
+    // --- ANSWERS ---
     match /answers/{answerId} {
-      allow get, list: if true;
+      allow read: if true;
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if (isExistingOwner(resource.data.userId) || request.auth.uid == resource.data.questionOwnerId) && request.resource.data.userId == resource.data.userId;
-      allow delete: if isExistingOwner(resource.data.userId);
+      allow update: if (isOwner(resource.data.userId) || (isSignedIn() && request.auth.uid == resource.data.questionOwnerId));
+      allow delete: if isOwner(resource.data.userId);
     }
 
-    /**
-     * @description Comments on answers.
-     * @path /comments/{commentId}
-     */
+    // --- COMMENTS ---
     match /comments/{commentId} {
-      allow get, list: if true;
+      allow read: if true;
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if isExistingOwner(resource.data.userId) && request.resource.data.userId == resource.data.userId;
+      allow update, delete: if isOwner(resource.data.userId);
     }
 
-    /**
-     * @description Prevents duplicate voting. documentId should be user_entity_type.
-     * @path /votes/{voteId}
-     */
+    // --- VOTES ---
     match /votes/{voteId} {
-      allow get, list: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if isExistingOwner(resource.data.userId) && request.resource.data.userId == resource.data.userId;
-      allow delete: if isExistingOwner(resource.data.userId);
+      // documentId is userId_entityId_entityType
+      allow get: if isSignedIn() && (voteId.startsWith(request.auth.uid));
+      allow create, update, delete: if isSignedIn() && request.resource.data.userId == request.auth.uid;
     }
 
-    /**
-     * @description Metadata collections for categories, tags, and badges.
-     * @path /categories/{id}, /tags/{id}, /badges/{id}
-     */
-    match /categories/{categoryId} {
-      allow get, list: if true;
-      allow create, update, delete: if false;
-    }
-
-    match /tags/{tagId} {
-      allow get, list: if true;
-      allow create, update, delete: if false;
-    }
-
-    match /badges/{badgeId} {
-      allow get, list: if true;
-      allow create, update, delete: if false;
-    }
+    // --- METADATA ---
+    match /categories/{id} { allow read: if true; }
+    match /tags/{id} { allow read: if true; }
+    match /badges/{id} { allow read: if true; }
   }
 }
