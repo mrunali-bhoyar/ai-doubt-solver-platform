@@ -4,9 +4,6 @@ import {
   ChevronUp, 
   ChevronDown, 
   CheckCircle2, 
-  MessageCircle, 
-  Award,
-  MoreVertical,
   Loader2
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,7 +12,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { useFirestore, useUser, useCollection, useMemoFirebase } from "@/firebase";
-import { collection, query, where, orderBy, addDoc, serverTimestamp, doc, updateDoc, increment } from "firebase/firestore";
+import { collection, query, where, orderBy, addDoc, serverTimestamp, doc, updateDoc, increment, setDoc } from "firebase/firestore";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -50,7 +47,7 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
 
     setIsSubmitting(true);
     try {
-      await addDoc(collection(db, 'answers'), {
+      const answerData = {
         questionId,
         userId: user.uid,
         questionOwnerId,
@@ -65,11 +62,18 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
           name: user.displayName,
           avatar: user.photoURL,
         }
-      });
+      };
+
+      await addDoc(collection(db, 'answers'), answerData);
 
       // Update user points (+5 for answering)
       await updateDoc(doc(db, 'users', user.uid), {
         points: increment(5)
+      });
+
+      // Update question answer count
+      await updateDoc(doc(db, 'questions', questionId), {
+        answerCount: increment(1)
       });
 
       // Notify question owner
@@ -94,23 +98,71 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
     }
   };
 
-  const markBestAnswer = async (answerId: string) => {
+  const handleVote = async (answerId: string, type: 'upvote' | 'downvote') => {
+    if (!user) {
+      toast({ title: "Auth Required", description: "Sign in to vote." });
+      return;
+    }
+
+    const voteId = `${user.uid}_${answerId}_Answer`;
+    const voteRef = doc(db, 'votes', voteId);
+
+    try {
+      // Use setDoc to enforce uniqueness based on composite ID
+      await setDoc(voteRef, {
+        userId: user.uid,
+        entityId: answerId,
+        entityType: 'Answer',
+        voteType: type,
+        createdAt: serverTimestamp()
+      });
+
+      await updateDoc(doc(db, 'answers', answerId), {
+        [type === 'upvote' ? 'upvoteCount' : 'downvoteCount']: increment(1)
+      });
+
+      toast({ title: "Vote Recorded!", description: `Successfully added your ${type}.` });
+    } catch (e: any) {
+      toast({ 
+        variant: "destructive", 
+        title: "Already Voted", 
+        description: "You've already cast a vote on this answer." 
+      });
+    }
+  };
+
+  const markBestAnswer = async (answer: any) => {
     if (user?.uid !== questionOwnerId) return;
     
     try {
-      // 1. Mark existing best answer as false
-      // (This should be a transaction in production, but simplified for MVP)
-      
-      // 2. Set this answer as best
-      await updateDoc(doc(db, 'answers', answerId), {
+      // 1. Mark this answer as best
+      await updateDoc(doc(db, 'answers', answer.id), {
         isBestAnswer: true
       });
       
-      // 3. Update question to store best answer ID
+      // 2. Update question to store best answer ID and mark as solved
       await updateDoc(doc(db, 'questions', questionId), {
         isSolved: true,
-        bestAnswerId: answerId
+        bestAnswerId: answer.id
       });
+
+      // 3. Award extra points to the answerer (+15 for Best Answer)
+      if (answer.userId !== 'ai-agent') {
+        await updateDoc(doc(db, 'users', answer.userId), {
+          points: increment(15)
+        });
+
+        // 4. Notify answerer
+        await addDoc(collection(db, 'users', answer.userId, 'notifications'), {
+          userId: answer.userId,
+          type: 'bestAnswerMarked',
+          sourceEntityId: questionId,
+          sourceEntityType: 'Question',
+          message: `Your answer was marked as the Best Answer! You earned +15 points!`,
+          isRead: false,
+          createdAt: serverTimestamp()
+        });
+      }
 
       toast({ title: "Best Answer Selected!", description: "The community appreciates your help." });
     } catch (error: any) {
@@ -118,89 +170,113 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
     }
   };
 
-  if (isLoading) return <div className="flex justify-center p-8"><Loader2 className="animate-spin" /></div>;
+  if (isLoading) return <div className="flex justify-center p-8"><Loader2 className="animate-spin text-primary h-8 w-8" /></div>;
 
   return (
     <div className="space-y-6">
       <div className="space-y-4">
-        {answers && answers.map((answer) => (
-          <Card key={answer.id} className={`border-none shadow-sm relative overflow-hidden ${answer.isBestAnswer ? 'ring-2 ring-green-500/20' : ''}`}>
+        {answers && answers.length > 0 ? answers.map((answer) => (
+          <Card key={answer.id} className={`border-none shadow-sm relative overflow-hidden transition-all ${answer.isBestAnswer ? 'ring-2 ring-green-500 bg-green-50/30' : 'bg-white'}`}>
             {answer.isBestAnswer && (
-              <div className="absolute top-0 right-0 bg-green-500 text-white px-3 py-1 rounded-bl-xl text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
-                <CheckCircle2 className="h-3 w-3" />
+              <div className="absolute top-0 right-0 bg-green-500 text-white px-4 py-1.5 rounded-bl-2xl text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-lg">
+                <CheckCircle2 className="h-3.5 w-3.5" />
                 Best Answer
               </div>
             )}
             <CardContent className="p-6">
-              <div className="flex gap-4">
-                <div className="flex flex-col items-center gap-1">
-                  <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full">
+              <div className="flex gap-6">
+                <div className="flex flex-col items-center gap-2">
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    onClick={() => handleVote(answer.id, 'upvote')}
+                    className="h-10 w-10 rounded-xl hover:bg-primary/10 hover:text-primary transition-colors"
+                  >
                     <ChevronUp className="h-6 w-6" />
                   </Button>
-                  <span className="text-sm font-bold">{answer.upvoteCount - answer.downvoteCount}</span>
-                  <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full">
+                  <span className="text-lg font-bold font-headline">{(answer.upvoteCount || 0) - (answer.downvoteCount || 0)}</span>
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    onClick={() => handleVote(answer.id, 'downvote')}
+                    className="h-10 w-10 rounded-xl hover:bg-destructive/10 hover:text-destructive transition-colors"
+                  >
                     <ChevronDown className="h-6 w-6" />
                   </Button>
                 </div>
                 
                 <div className="flex-1 space-y-4">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Avatar className="h-8 w-8 border border-border">
+                    <div className="flex items-center gap-3">
+                      <Avatar className="h-10 w-10 border-2 border-white shadow-sm">
                         <AvatarImage src={answer.author?.avatar || ''} />
-                        <AvatarFallback>{answer.author?.name?.[0] || 'U'}</AvatarFallback>
+                        <AvatarFallback className="bg-secondary text-secondary-foreground font-bold">{answer.author?.name?.[0] || 'U'}</AvatarFallback>
                       </Avatar>
                       <div>
-                        <p className="text-sm font-bold">{answer.author?.name || 'Anonymous'}</p>
-                        {answer.isAIGenerated && (
-                          <Badge variant="secondary" className="text-[9px] h-4 uppercase font-bold tracking-tighter bg-primary/10 text-primary">
-                            AI GENERATED
-                          </Badge>
-                        )}
+                        <p className="text-sm font-bold leading-none mb-1">{answer.author?.name || 'Anonymous Solver'}</p>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">
+                            {answer.createdAt?.toDate ? answer.createdAt.toDate().toLocaleDateString() : 'Recently'}
+                          </span>
+                          {answer.isAIGenerated && (
+                            <Badge variant="secondary" className="text-[9px] h-4 uppercase font-bold tracking-tighter bg-primary/10 text-primary border-none">
+                              AI GENERATED
+                            </Badge>
+                          )}
+                        </div>
                       </div>
                     </div>
                     {user?.uid === questionOwnerId && !answer.isBestAnswer && (
                       <Button 
                         variant="outline" 
                         size="sm" 
-                        onClick={() => markBestAnswer(answer.id)}
-                        className="rounded-full text-[10px] font-bold h-7"
+                        onClick={() => markBestAnswer(answer)}
+                        className="rounded-full text-[10px] font-bold h-8 border-green-500/50 text-green-600 hover:bg-green-500 hover:text-white transition-all shadow-sm"
                       >
                         Mark as Best
                       </Button>
                     )}
                   </div>
 
-                  <div className="prose prose-sm max-w-none text-muted-foreground whitespace-pre-wrap leading-relaxed">
+                  <div className="prose prose-sm max-w-none text-muted-foreground whitespace-pre-wrap leading-relaxed font-medium">
                     {answer.content}
                   </div>
                 </div>
               </div>
             </CardContent>
           </Card>
-        ))}
+        )) : (
+          <div className="text-center py-12 bg-secondary/10 rounded-[2rem] border-2 border-dashed border-border">
+            <p className="text-muted-foreground text-sm font-medium">No answers yet. Be the first to help!</p>
+          </div>
+        )}
       </div>
 
-      <div className="space-y-4 pt-4 border-t border-border">
-        <h3 className="text-lg font-headline font-bold">Your Contribution</h3>
-        <Card className="border-none shadow-sm">
-          <CardContent className="p-4 space-y-4">
+      <div className="space-y-4 pt-6 border-t border-border/50">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xl font-headline font-bold">Your Contribution</h3>
+          <Badge variant="secondary" className="bg-green-500/10 text-green-600 border-none font-bold">
+            +5 Points for Answering
+          </Badge>
+        </div>
+        <Card className="border-none shadow-xl rounded-[2rem] overflow-hidden bg-white">
+          <CardContent className="p-6 space-y-4">
             <Textarea 
               value={newAnswer}
               onChange={(e) => setNewAnswer(e.target.value)}
-              placeholder="Provide a detailed, helpful answer to earn +5 points..." 
-              className="min-h-[120px] resize-none border-none focus-visible:ring-0 text-sm font-body bg-secondary/20 rounded-xl"
+              placeholder="Break it down step-by-step for the student..." 
+              className="min-h-[150px] resize-none border-none focus-visible:ring-0 text-base font-body bg-secondary/20 rounded-2xl p-4 transition-all focus:bg-secondary/30"
             />
             <div className="flex items-center justify-between">
-              <p className="text-[10px] text-muted-foreground">
-                Follow our community guidelines for helpful answers.
+              <p className="text-xs text-muted-foreground font-medium max-w-md">
+                Tip: Quality answers often include examples or clear logical steps to reach the solution.
               </p>
               <Button 
                 onClick={handlePostAnswer}
                 disabled={isSubmitting || !newAnswer.trim()}
-                className="rounded-full px-8 bg-primary hover:bg-primary/90"
+                className="rounded-2xl px-10 h-12 bg-primary hover:bg-primary/90 shadow-lg shadow-primary/20 font-bold transition-transform active:scale-95"
               >
-                {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Post Answer"}
+                {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : "Submit Answer"}
               </Button>
             </div>
           </CardContent>
