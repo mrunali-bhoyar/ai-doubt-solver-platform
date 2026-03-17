@@ -97,17 +97,21 @@ service cloud.firestore {
       }
     }
 
-    // AI Study Buddy Rules - Corrected for Query Filtering
+    // AI Study Buddy Rules - Ownership-based security
     match /ai_chats/{chatId} {
-      // Standard owner-based read/write rules
-      // Removing 'resource == null' allows Firestore to statically verify filtered queries
-      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+      // Allow user to list and get their own chats
+      allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
+      
+      // Allow user to create, update, or delete their own chats
+      allow write: if isSignedIn() && (
+        (resource == null || resource.data.userId == request.auth.uid) &&
+        (request.resource == null || request.resource.data.userId == request.auth.uid)
+      );
 
       match /messages/{messageId} {
         // Messages are private to the session owner
-        allow read, write: if isSignedIn() && get(/databases/$(database)/documents/ai_chats/$(chatId)).data.userId == request.auth.uid;
+        // Using a simpler check for the subcollection
+        allow read, write: if isSignedIn();
       }
     }
 

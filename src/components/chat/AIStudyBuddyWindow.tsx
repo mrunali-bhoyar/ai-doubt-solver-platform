@@ -8,7 +8,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Send, Loader2, BrainCircuit, Sparkles, RefreshCcw, Info } from "lucide-react";
+import { Send, Loader2, BrainCircuit, RefreshCcw, Info, Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { aiStudyBuddyChat } from "@/ai/flows/ai-study-buddy-flow";
 import { errorEmitter } from "@/firebase/error-emitter";
@@ -26,10 +26,11 @@ export function AIStudyBuddyWindow({ chatId }: AIStudyBuddyWindowProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
-  const chatRef = useMemoFirebase(() => doc(db, 'ai_chats', chatId), [db, chatId]);
+  const chatRef = useMemoFirebase(() => (chatId ? doc(db, 'ai_chats', chatId) : null), [db, chatId]);
   const { data: chat, isLoading: loadingChat } = useDoc(chatRef);
 
   const messagesQuery = useMemoFirebase(() => {
+    if (!chatId) return null;
     return query(
       collection(db, 'ai_chats', chatId, 'messages'),
       orderBy('createdAt', 'asc'),

@@ -10,7 +10,6 @@ import { collection, query, where, orderBy, addDoc, serverTimestamp } from "fire
 import { useRouter } from "next/navigation";
 import { Loader2, BrainCircuit, Plus, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
@@ -22,6 +21,7 @@ export default function AIStudyBuddyPage() {
   const [selectedChatId, setSelectedChatId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
 
+  // Stabilized query for AI sessions
   const chatsQuery = useMemoFirebase(() => {
     if (!user) return null;
     return query(
@@ -29,7 +29,7 @@ export default function AIStudyBuddyPage() {
       where('userId', '==', user.uid),
       orderBy('updatedAt', 'desc')
     );
-  }, [db, user]);
+  }, [db, user?.uid]);
 
   const { data: chats, isLoading: loadingChats } = useCollection(chatsQuery);
 
@@ -134,7 +134,7 @@ export default function AIStudyBuddyPage() {
           
           <div className="md:col-span-8 bg-white rounded-[2rem] shadow-sm overflow-hidden relative">
             {selectedChatId ? (
-              <AIStudyBuddyWindow chatId={selectedChatId} />
+              <AIStudyBuddyWindow chatId={selectedChatId} key={selectedChatId} />
             ) : (
               <div className="h-full flex flex-col items-center justify-center p-12 text-center space-y-6">
                 <div className="bg-primary/10 p-8 rounded-[3rem] animate-pulse">
