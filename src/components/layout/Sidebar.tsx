@@ -1,4 +1,3 @@
-
 "use client";
 
 import { 
@@ -32,6 +31,7 @@ import { Progress } from "@/components/ui/progress";
 import { useUser, useFirestore, useDoc, useMemoFirebase, useCollection } from "@/firebase";
 import { doc, query, collection, where, limit } from "firebase/firestore";
 import { usePathname } from "next/navigation";
+import { useState, useEffect } from "react";
 
 const navItems = [
   { icon: LayoutDashboard, label: "Feed", href: "/" },
@@ -55,6 +55,11 @@ export function Sidebar() {
   const { user } = useUser();
   const db = useFirestore();
   const pathname = usePathname();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   
   const userDocRef = useMemoFirebase(() => user ? doc(db, 'users', user.uid) : null, [db, user]);
   const { data: profileData } = useDoc(userDocRef);
@@ -80,6 +85,13 @@ export function Sidebar() {
   
   const nextLevelPoints = level === 1 ? 50 : level === 2 ? 200 : level === 3 ? 500 : level === 4 ? 1000 : points;
   const progress = Math.min((points / (nextLevelPoints || 1)) * 100, 100);
+
+  if (!mounted) {
+    return <div className="animate-pulse space-y-8">
+      <div className="h-40 bg-secondary/20 rounded-[2rem]" />
+      <div className="h-64 bg-secondary/20 rounded-[2rem]" />
+    </div>;
+  }
 
   return (
     <div className="space-y-8">

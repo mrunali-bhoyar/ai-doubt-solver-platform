@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Search, Bell, PlusCircle, BrainCircuit, LogOut, User as UserIcon, Menu, GraduationCap, ShieldCheck } from "lucide-react";
@@ -26,7 +25,7 @@ import { useMemoFirebase } from "@/firebase/provider";
 import { collection, query, orderBy, limit, writeBatch, doc, updateDoc } from "firebase/firestore";
 import { signOut } from "firebase/auth";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
 import { ThemeToggle } from "./ThemeToggle";
@@ -40,6 +39,11 @@ export function Navbar() {
   const router = useRouter();
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const userDocRef = useMemoFirebase(() => user ? doc(db, 'users', user.uid) : null, [db, user]);
   const { data: profileData } = useDoc(userDocRef);
@@ -103,24 +107,30 @@ export function Navbar() {
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur-md supports-[backdrop-filter]:bg-background/80">
       <div className="container mx-auto px-4 h-20 flex items-center justify-between gap-4 md:gap-8">
         <div className="flex items-center gap-2">
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="lg:hidden rounded-xl h-11 w-11">
-                <Menu className="h-6 w-6" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="left" className="p-0 border-r-0 w-72">
-              <SheetHeader className="p-6 border-b">
-                <SheetTitle className="text-left flex items-center gap-2">
-                  <BrainCircuit className="h-6 w-6 text-primary" />
-                  SmartDoubt Menu
-                </SheetTitle>
-              </SheetHeader>
-              <div className="p-4 overflow-y-auto h-full">
-                <Sidebar />
-              </div>
-            </SheetContent>
-          </Sheet>
+          {mounted ? (
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" className="lg:hidden rounded-xl h-11 w-11">
+                  <Menu className="h-6 w-6" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="p-0 border-r-0 w-72">
+                <SheetHeader className="p-6 border-b">
+                  <SheetTitle className="text-left flex items-center gap-2">
+                    <BrainCircuit className="h-6 w-6 text-primary" />
+                    SmartDoubt Menu
+                  </SheetTitle>
+                </SheetHeader>
+                <div className="p-4 overflow-y-auto h-full">
+                  <Sidebar />
+                </div>
+              </SheetContent>
+            </Sheet>
+          ) : (
+            <Button variant="ghost" size="icon" className="lg:hidden rounded-xl h-11 w-11">
+              <Menu className="h-6 w-6" />
+            </Button>
+          )}
 
           <Link href="/" className="flex items-center gap-2 group">
             <div className="bg-primary p-2 rounded-xl group-hover:rotate-12 transition-transform shadow-lg shadow-primary/20">
@@ -146,103 +156,107 @@ export function Navbar() {
           <OfflineIndicator />
           <ThemeToggle />
           
-          {user ? (
+          {mounted && (
             <>
-              <Popover open={isNotificationsOpen} onOpenChange={(open) => {
-                setIsNotificationsOpen(open);
-                if (open) markAllAsRead();
-              }}>
-                <PopoverTrigger asChild>
-                  <Button variant="ghost" size="icon" className="relative h-11 w-11 rounded-xl bg-secondary/50 hover:bg-secondary">
-                    <Bell className="h-5 w-5" />
-                    {notifications && notifications.some(n => !n.isRead) && (
-                      <span className="absolute top-3 right-3 h-2.5 w-2.5 bg-destructive rounded-full border-2 border-white dark:border-card" />
-                    )}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-80 p-0 rounded-2xl overflow-hidden shadow-2xl" align="end">
-                  <div className="bg-primary p-4 flex items-center justify-between">
-                    <h4 className="text-sm font-bold text-white">Notifications</h4>
-                    {notifications && notifications.some(n => !n.isRead) && (
-                      <Button variant="ghost" size="sm" className="h-6 text-[10px] text-white/80 hover:text-white" onClick={markAllAsRead}>
-                        Mark all as read
+              {user ? (
+                <>
+                  <Popover open={isNotificationsOpen} onOpenChange={(open) => {
+                    setIsNotificationsOpen(open);
+                    if (open) markAllAsRead();
+                  }}>
+                    <PopoverTrigger asChild>
+                      <Button variant="ghost" size="icon" className="relative h-11 w-11 rounded-xl bg-secondary/50 hover:bg-secondary">
+                        <Bell className="h-5 w-5" />
+                        {notifications && notifications.some(n => !n.isRead) && (
+                          <span className="absolute top-3 right-3 h-2.5 w-2.5 bg-destructive rounded-full border-2 border-white dark:border-card" />
+                        )}
                       </Button>
-                    )}
-                  </div>
-                  <div className="divide-y max-h-80 overflow-y-auto bg-card">
-                    {notifications && notifications.length > 0 ? (
-                      notifications.map(n => (
-                        <div 
-                          key={n.id} 
-                          onClick={() => handleNotificationClick(n)}
-                          className={`p-4 hover:bg-secondary/30 transition-colors cursor-pointer relative ${!n.isRead ? 'bg-primary/5' : ''}`}
-                        >
-                          {!n.isRead && <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary" />}
-                          <p className="text-sm font-medium leading-snug mb-1">{n.message}</p>
-                          <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-tight">
-                            {n.createdAt?.toDate?.() ? n.createdAt.toDate().toLocaleTimeString() : 'Recently'}
-                          </span>
-                        </div>
-                      ))
-                    ) : (
-                      <div className="p-8 text-center text-muted-foreground text-sm">
-                        No new notifications
+                    </PopoverTrigger>
+                    <PopoverContent className="w-80 p-0 rounded-2xl overflow-hidden shadow-2xl" align="end">
+                      <div className="bg-primary p-4 flex items-center justify-between">
+                        <h4 className="text-sm font-bold text-white">Notifications</h4>
+                        {notifications && notifications.some(n => !n.isRead) && (
+                          <Button variant="ghost" size="sm" className="h-6 text-[10px] text-white/80 hover:text-white" onClick={markAllAsRead}>
+                            Mark all as read
+                          </Button>
+                        )}
                       </div>
-                    )}
-                  </div>
-                </PopoverContent>
-              </Popover>
-              
-              <Link href="/ask" className="hidden md:block">
-                <Button className="flex gap-2 rounded-xl h-12 px-6 bg-accent hover:bg-accent/90 shadow-lg shadow-accent/20 font-bold border-none transition-transform active:scale-95 text-white">
-                  <PlusCircle className="h-4 w-4" />
-                  Ask Doubt
-                </Button>
-              </Link>
+                      <div className="divide-y max-h-80 overflow-y-auto bg-card">
+                        {notifications && notifications.length > 0 ? (
+                          notifications.map(n => (
+                            <div 
+                              key={n.id} 
+                              onClick={() => handleNotificationClick(n)}
+                              className={`p-4 hover:bg-secondary/30 transition-colors cursor-pointer relative ${!n.isRead ? 'bg-primary/5' : ''}`}
+                            >
+                              {!n.isRead && <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary" />}
+                              <p className="text-sm font-medium leading-snug mb-1">{n.message}</p>
+                              <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-tight">
+                                {n.createdAt?.toDate?.() ? n.createdAt.toDate().toLocaleTimeString() : 'Recently'}
+                              </span>
+                            </div>
+                          ))
+                        ) : (
+                          <div className="p-8 text-center text-muted-foreground text-sm">
+                            No new notifications
+                          </div>
+                        )}
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+                  
+                  <Link href="/ask" className="hidden md:block">
+                    <Button className="flex gap-2 rounded-xl h-12 px-6 bg-accent hover:bg-accent/90 shadow-lg shadow-accent/20 font-bold border-none transition-transform active:scale-95 text-white">
+                      <PlusCircle className="h-4 w-4" />
+                      Ask Doubt
+                    </Button>
+                  </Link>
 
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="relative h-12 w-12 rounded-2xl p-0 border-2 border-white dark:border-border shadow-md hover:scale-105 transition-transform">
-                    <Avatar className="h-full w-full rounded-2xl">
-                      <AvatarImage src={user.photoURL || ''} />
-                      <AvatarFallback className="rounded-2xl">{user.displayName?.[0] || 'U'}</AvatarFallback>
-                    </Avatar>
-                    {profileData?.role === 'teacher' && (
-                      <div className="absolute -top-1 -right-1 bg-primary text-white p-1 rounded-full shadow-lg">
-                        <ShieldCheck className="h-3 w-3" />
-                      </div>
-                    )}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-64 p-2 rounded-2xl">
-                  <DropdownMenuLabel className="flex flex-col gap-1 px-2 py-1.5">
-                    <span className="text-xs text-muted-foreground">Signed in as</span>
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold">{profileData?.name || user.displayName}</span>
-                      <Badge className="bg-primary/10 text-primary text-[8px] h-4 border-none font-bold px-1.5">
-                        {profileData?.role?.toUpperCase() || 'STUDENT'}
-                      </Badge>
-                    </div>
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem asChild className="rounded-lg h-10 cursor-pointer">
-                    <Link href="/profile" className="flex items-center gap-2">
-                      <UserIcon className="h-4 w-4" />
-                      My Profile
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={handleLogout} className="text-destructive h-10 rounded-lg font-bold cursor-pointer flex items-center gap-2">
-                    <LogOut className="h-4 w-4" />
-                    Log out
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" className="relative h-12 w-12 rounded-2xl p-0 border-2 border-white dark:border-border shadow-md hover:scale-105 transition-transform">
+                        <Avatar className="h-full w-full rounded-2xl">
+                          <AvatarImage src={user.photoURL || ''} />
+                          <AvatarFallback className="rounded-2xl">{user.displayName?.[0] || 'U'}</AvatarFallback>
+                        </Avatar>
+                        {profileData?.role === 'teacher' && (
+                          <div className="absolute -top-1 -right-1 bg-primary text-white p-1 rounded-full shadow-lg">
+                            <ShieldCheck className="h-3 w-3" />
+                          </div>
+                        )}
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-64 p-2 rounded-2xl">
+                      <DropdownMenuLabel className="flex flex-col gap-1 px-2 py-1.5">
+                        <span className="text-xs text-muted-foreground">Signed in as</span>
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold">{profileData?.name || user.displayName}</span>
+                          <Badge className="bg-primary/10 text-primary text-[8px] h-4 border-none font-bold px-1.5">
+                            {profileData?.role?.toUpperCase() || 'STUDENT'}
+                          </Badge>
+                        </div>
+                      </DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem asChild className="rounded-lg h-10 cursor-pointer">
+                        <Link href="/profile" className="flex items-center gap-2">
+                          <UserIcon className="h-4 w-4" />
+                          My Profile
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={handleLogout} className="text-destructive h-10 rounded-lg font-bold cursor-pointer flex items-center gap-2">
+                        <LogOut className="h-4 w-4" />
+                        Log out
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </>
+              ) : (
+                <Link href="/login">
+                  <Button className="rounded-xl font-bold h-12 px-8 bg-primary hover:bg-primary/90 text-white">Sign In</Button>
+                </Link>
+              )}
             </>
-          ) : (
-            <Link href="/login">
-              <Button className="rounded-xl font-bold h-12 px-8 bg-primary hover:bg-primary/90 text-white">Sign In</Button>
-            </Link>
           )}
         </div>
       </div>
