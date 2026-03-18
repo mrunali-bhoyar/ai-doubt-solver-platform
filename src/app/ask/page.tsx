@@ -31,6 +31,8 @@ import { Badge } from "@/components/ui/badge";
 import { VoiceInput } from "@/components/questions/VoiceInput";
 import { ImageOCRScanner } from "@/components/questions/ImageOCRScanner";
 import { format, parseISO, differenceInDays } from "date-fns";
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError, type SecurityRuleContext } from "@/firebase/errors";
 
 export default function AskQuestionPage() {
   const { user } = useUser();
@@ -113,11 +115,20 @@ export default function AskQuestionPage() {
       }
     }
 
-    await updateDoc(doc(db, 'users', user.uid), {
+    const userUpdate = {
       questionStreak: newQStreak,
       lastQuestionDate: todayStr,
       points: increment(2 + bonus)
-    });
+    };
+
+    updateDoc(doc(db, 'users', user.uid), userUpdate)
+      .catch(async (error) => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: `users/${user.uid}`,
+          operation: 'update',
+          requestResourceData: userUpdate
+        } satisfies SecurityRuleContext));
+      });
 
     if (bonus > 0) {
       toast({ title: "Consistency Bonus!", description: `You've asked questions for ${newQStreak} days straight! Earned +${bonus} points.` });
@@ -180,7 +191,7 @@ export default function AskQuestionPage() {
       }
 
       // 4. Save Question to Firestore
-      const qRef = await addDoc(collection(db, 'questions'), {
+      const questionData = {
         title,
         description,
         imageURLs,
@@ -200,24 +211,34 @@ export default function AskQuestionPage() {
           name: user.displayName,
           avatar: user.photoURL,
         }
-      });
+      };
 
-      // 5. Update streak and points
-      await handleStreakUpdate();
+      addDoc(collection(db, 'questions'), questionData)
+        .then((qRef) => {
+          // 5. Update streak and points
+          handleStreakUpdate();
+          toast({
+            title: "Doubt Posted!",
+            description: `Difficulty: ${difficulty}. Estimated time: ${estimatedSolveTime}m`,
+          });
+          router.push(`/questions/${qRef.id}`);
+        })
+        .catch(async (error) => {
+          setLoading(false);
+          errorEmitter.emit('permission-error', new FirestorePermissionError({
+            path: 'questions',
+            operation: 'create',
+            requestResourceData: questionData
+          } satisfies SecurityRuleContext));
+        });
 
-      toast({
-        title: "Doubt Posted!",
-        description: `Difficulty: ${difficulty}. Estimated time: ${estimatedSolveTime}m`,
-      });
-      router.push(`/questions/${qRef.id}`);
     } catch (error: any) {
+      setLoading(false);
       toast({
         variant: "destructive",
         title: "Error",
         description: error.message,
       });
-    } finally {
-      setLoading(false);
     }
   };
 

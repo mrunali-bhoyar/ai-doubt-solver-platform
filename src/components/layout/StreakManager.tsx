@@ -5,6 +5,8 @@ import { useEffect } from "react";
 import { useUser, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
 import { doc, updateDoc, increment, serverTimestamp } from "firebase/firestore";
 import { format, subDays, isSameDay, parseISO, differenceInDays } from "date-fns";
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError, type SecurityRuleContext } from "@/firebase/errors";
 
 /**
  * StreakManager is a background component that handles the Daily Login Streak logic.
@@ -61,7 +63,14 @@ export function StreakManager() {
       updates.longestStreak = newStreak;
     }
 
-    updateDoc(doc(db, 'users', user.uid), updates).catch(console.error);
+    updateDoc(doc(db, 'users', user.uid), updates)
+      .catch(async (err) => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: `users/${user.uid}`,
+          operation: 'update',
+          requestResourceData: updates
+        } satisfies SecurityRuleContext));
+      });
   }, [profile, user, db]);
 
   return null;

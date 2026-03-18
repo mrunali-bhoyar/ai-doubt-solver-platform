@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Send, Loader2, Hash, ShieldCheck } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError, type SecurityRuleContext } from "@/firebase/errors";
 
 interface ChatWindowProps {
   chatId: string;
@@ -44,7 +46,7 @@ export function ChatWindow({ chatId }: ChatWindowProps) {
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !newMessage.trim()) return;
+    if (!user || !newMessage.trim() || isSending) return;
 
     setIsSubmitting(true);
     const messageData = {
@@ -55,18 +57,34 @@ export function ChatWindow({ chatId }: ChatWindowProps) {
       createdAt: serverTimestamp(),
     };
 
-    try {
-      await addDoc(collection(db, 'chats', chatId, 'messages'), messageData);
-      await updateDoc(doc(db, 'chats', chatId), {
-        lastMessage: newMessage,
-        updatedAt: serverTimestamp()
+    const chatUpdate = {
+      lastMessage: newMessage,
+      updatedAt: serverTimestamp()
+    };
+
+    setNewMessage("");
+
+    addDoc(collection(db, 'chats', chatId, 'messages'), messageData)
+      .then(() => {
+        updateDoc(doc(db, 'chats', chatId), chatUpdate)
+          .catch(async (err) => {
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+              path: `chats/${chatId}`,
+              operation: 'update',
+              requestResourceData: chatUpdate
+            } satisfies SecurityRuleContext));
+          });
+      })
+      .catch(async (error) => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: `chats/${chatId}/messages`,
+          operation: 'create',
+          requestResourceData: messageData
+        } satisfies SecurityRuleContext));
+      })
+      .finally(() => {
+        setIsSubmitting(false);
       });
-      setNewMessage("");
-    } catch (error: any) {
-      toast({ variant: "destructive", title: "Message failed", description: error.message });
-    } finally {
-      setIsSubmitting(false);
-    }
   };
 
   if (loadingChat) return <div className="h-full flex items-center justify-center"><Loader2 className="animate-spin h-8 w-8 text-primary" /></div>;

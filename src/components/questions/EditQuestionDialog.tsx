@@ -1,3 +1,4 @@
+
 "use client";
 
 import { 
@@ -24,6 +25,8 @@ import { useToast } from "@/hooks/use-toast";
 import { Pencil, Loader2 } from "lucide-react";
 import { useFirestore } from "@/firebase";
 import { doc, updateDoc, serverTimestamp } from "firebase/firestore";
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError, type SecurityRuleContext } from "@/firebase/errors";
 
 interface EditQuestionDialogProps {
   question: any;
@@ -55,32 +58,35 @@ export function EditQuestionDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!question) return;
     setLoading(true);
     
-    try {
-      const qRef = doc(db, 'questions', question.id);
-      await updateDoc(qRef, {
-        title,
-        description,
-        categoryId: category,
-        tagIds: tags.split(' ').filter(t => t.startsWith('#')),
-        updatedAt: serverTimestamp(),
-      });
+    const questionUpdate = {
+      title,
+      description,
+      categoryId: category,
+      tagIds: tags.split(' ').filter(t => t.startsWith('#')),
+      updatedAt: serverTimestamp(),
+    };
 
-      toast({
-        title: "Question Updated!",
-        description: "Successfully updated your doubt.",
+    updateDoc(doc(db, 'questions', question.id), questionUpdate)
+      .then(() => {
+        toast({
+          title: "Question Updated!",
+          description: "Successfully updated your doubt.",
+        });
+        onOpenChange(false);
+      })
+      .catch(async (error) => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: `questions/${question.id}`,
+          operation: 'update',
+          requestResourceData: questionUpdate
+        } satisfies SecurityRuleContext));
+      })
+      .finally(() => {
+        setLoading(false);
       });
-      onOpenChange(false);
-    } catch (error: any) {
-      toast({
-        variant: "destructive",
-        title: "Update Failed",
-        description: error.message,
-      });
-    } finally {
-      setLoading(false);
-    }
   };
 
   return (

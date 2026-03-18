@@ -35,7 +35,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { errorEmitter } from "@/firebase/error-emitter";
-import { FirestorePermissionError } from "@/firebase/errors";
+import { FirestorePermissionError, type SecurityRuleContext } from "@/firebase/errors";
 import Image from "next/image";
 
 export function QuestionDetail({ id }: { id: string }) {
@@ -53,7 +53,8 @@ export function QuestionDetail({ id }: { id: string }) {
   useEffect(() => {
     if (id && db) {
       const qRef = doc(db, 'questions', id);
-      updateDoc(qRef, { viewCount: increment(1) }).catch(() => {});
+      updateDoc(qRef, { viewCount: increment(1) })
+        .catch(() => {}); // Views are passive, ignore errors
     }
   }, [id, db]);
 
@@ -75,14 +76,26 @@ export function QuestionDetail({ id }: { id: string }) {
 
     setDoc(voteRef, voteData)
       .then(() => {
-        updateDoc(questionRef, {
-          [type === 'upvote' ? 'upvoteCount' : 'downvoteCount']: increment(1)
-        }).catch(() => {});
+        const updateData = { [type === 'upvote' ? 'upvoteCount' : 'downvoteCount']: increment(1) };
+        updateDoc(questionRef, updateData)
+          .catch(async (err) => {
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+              path: questionRef.path,
+              operation: 'update',
+              requestResourceData: updateData
+            } satisfies SecurityRuleContext));
+          });
 
         if (question && question.userId !== user.uid) {
-          updateDoc(doc(db, 'users', question.userId), {
-            points: increment(10)
-          }).catch(() => {});
+          const userUpdate = { points: increment(10) };
+          updateDoc(doc(db, 'users', question.userId), userUpdate)
+            .catch(async (e) => {
+              errorEmitter.emit('permission-error', new FirestorePermissionError({
+                path: `users/${question.userId}`,
+                operation: 'update',
+                requestResourceData: userUpdate
+              } satisfies SecurityRuleContext));
+            });
         }
 
         toast({ title: "Vote Recorded!", description: `Successfully added your ${type}.` });
@@ -92,7 +105,7 @@ export function QuestionDetail({ id }: { id: string }) {
           path: `votes/${voteId}`,
           operation: 'write',
           requestResourceData: voteData
-        }));
+        } satisfies SecurityRuleContext));
         toast({ variant: "destructive", title: "Already Voted", description: "You can only vote once per question." });
       });
   };
@@ -101,15 +114,18 @@ export function QuestionDetail({ id }: { id: string }) {
     if (!confirm("Are you sure you want to delete this question? This cannot be undone.")) return;
     
     setIsDeleting(true);
-    try {
-      await deleteDoc(questionRef);
-      toast({ title: "Question Deleted", description: "Your doubt has been removed." });
-      router.push('/');
-    } catch (error: any) {
-      toast({ variant: "destructive", title: "Delete Failed", description: error.message });
-    } finally {
-      setIsDeleting(false);
-    }
+    deleteDoc(questionRef)
+      .then(() => {
+        toast({ title: "Question Deleted", description: "Your doubt has been removed." });
+        router.push('/');
+      })
+      .catch(async (error) => {
+        setIsDeleting(false);
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: questionRef.path,
+          operation: 'delete'
+        } satisfies SecurityRuleContext));
+      });
   };
 
   const handleShare = () => {

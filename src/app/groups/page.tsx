@@ -24,6 +24,8 @@ import { collection, addDoc, serverTimestamp, query, where, getDocs, updateDoc, 
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError, type SecurityRuleContext } from "@/firebase/errors";
 
 export default function GroupsPage() {
   const { user } = useUser();
@@ -51,29 +53,33 @@ export default function GroupsPage() {
     
     const inviteCode = Math.random().toString(36).substring(2, 8).toUpperCase();
     
-    try {
-      const groupData = {
-        name: newName,
-        description: newDesc,
-        inviteCode,
-        createdBy: user.uid,
-        memberIds: [user.uid],
-        createdAt: serverTimestamp(),
-      };
-      
-      const docRef = await addDoc(collection(db, 'groups'), groupData);
-      
-      toast({
-        title: "Group Created!",
-        description: `Invite Code: ${inviteCode}. Share this with your classmates.`,
+    const groupData = {
+      name: newName,
+      description: newDesc,
+      inviteCode,
+      createdBy: user.uid,
+      memberIds: [user.uid],
+      createdAt: serverTimestamp(),
+    };
+    
+    addDoc(collection(db, 'groups'), groupData)
+      .then((docRef) => {
+        toast({
+          title: "Group Created!",
+          description: `Invite Code: ${inviteCode}. Share this with your classmates.`,
+        });
+        router.push(`/groups/${docRef.id}`);
+      })
+      .catch(async (error) => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: 'groups',
+          operation: 'create',
+          requestResourceData: groupData
+        } satisfies SecurityRuleContext));
+      })
+      .finally(() => {
+        setLoading(false);
       });
-      
-      router.push(`/groups/${docRef.id}`);
-    } catch (error: any) {
-      toast({ variant: "destructive", title: "Creation Failed", description: error.message });
-    } finally {
-      setLoading(false);
-    }
   };
 
   const handleJoinGroup = async (e: React.FormEvent) => {
@@ -87,23 +93,33 @@ export default function GroupsPage() {
       
       if (snap.empty) {
         toast({ variant: "destructive", title: "Invalid Code", description: "No group found with this invite code." });
+        setLoading(false);
       } else {
         const groupDoc = snap.docs[0];
         if (groupDoc.data().memberIds.includes(user.uid)) {
           toast({ title: "Already a Member", description: "You are already in this group." });
           router.push(`/groups/${groupDoc.id}`);
+          setLoading(false);
         } else {
-          await updateDoc(groupDoc.ref, {
-            memberIds: arrayUnion(user.uid)
-          });
-          toast({ title: "Joined Group!", description: `Welcome to ${groupDoc.data().name}.` });
-          router.push(`/groups/${groupDoc.id}`);
+          const updateData = { memberIds: arrayUnion(user.uid) };
+          updateDoc(groupDoc.ref, updateData)
+            .then(() => {
+              toast({ title: "Joined Group!", description: `Welcome to ${groupDoc.data().name}.` });
+              router.push(`/groups/${groupDoc.id}`);
+            })
+            .catch(async (err) => {
+              errorEmitter.emit('permission-error', new FirestorePermissionError({
+                path: groupDoc.ref.path,
+                operation: 'update',
+                requestResourceData: updateData
+              } satisfies SecurityRuleContext));
+            })
+            .finally(() => setLoading(false));
         }
       }
     } catch (error: any) {
-      toast({ variant: "destructive", title: "Join Failed", description: error.message });
-    } finally {
       setLoading(false);
+      toast({ variant: "destructive", title: "Join Failed", description: error.message });
     }
   };
 

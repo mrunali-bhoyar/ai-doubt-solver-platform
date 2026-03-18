@@ -41,7 +41,7 @@ import { useState, useMemo } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import { errorEmitter } from "@/firebase/error-emitter";
-import { FirestorePermissionError } from "@/firebase/errors";
+import { FirestorePermissionError, type SecurityRuleContext } from "@/firebase/errors";
 import { moderateContent } from "@/ai/flows/content-moderation-flow";
 import { translateContent } from "@/ai/flows/translate-content-flow";
 import { checkPlagiarism } from "@/ai/flows/check-plagiarism-flow";
@@ -73,7 +73,7 @@ function CommentSection({ answerId }: { answerId: string }) {
       toast({ title: "Auth Required", description: "Sign in to comment." });
       return;
     }
-    if (!comment.trim()) return;
+    if (!comment.trim() || isSubmitting) return;
 
     setIsSubmitting(true);
     
@@ -96,14 +96,14 @@ function CommentSection({ answerId }: { answerId: string }) {
         }
       };
 
+      setComment("");
       addDoc(collection(db, 'comments'), commentData)
-        .then(() => setComment(""))
         .catch(async (e) => {
           errorEmitter.emit('permission-error', new FirestorePermissionError({
             path: 'comments',
             operation: 'create',
             requestResourceData: commentData
-          }));
+          } satisfies SecurityRuleContext));
         })
         .finally(() => setIsSubmitting(false));
     } catch (e) {
@@ -204,14 +204,40 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
       // 1. Unmark previous best if any
       const previousBest = sortedAnswers.find(a => a.isBestAnswer);
       if (previousBest) {
-        await updateDoc(doc(db, 'answers', previousBest.id), { isBestAnswer: false });
+        updateDoc(doc(db, 'answers', previousBest.id), { isBestAnswer: false })
+          .catch(async (e) => {
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+              path: `answers/${previousBest.id}`,
+              operation: 'update',
+              requestResourceData: { isBestAnswer: false }
+            } satisfies SecurityRuleContext));
+          });
       }
 
       // 2. Mark new best
-      await updateDoc(doc(db, 'answers', answerId), { isBestAnswer: true });
-      await updateDoc(doc(db, 'questions', questionId), { isSolved: true });
+      const answerUpdate = { isBestAnswer: true };
+      const questionUpdate = { isSolved: true };
+
+      updateDoc(doc(db, 'answers', answerId), answerUpdate)
+        .then(() => {
+          updateDoc(doc(db, 'questions', questionId), questionUpdate)
+            .catch(async (err) => {
+              errorEmitter.emit('permission-error', new FirestorePermissionError({
+                path: `questions/${questionId}`,
+                operation: 'update',
+                requestResourceData: questionUpdate
+              } satisfies SecurityRuleContext));
+            });
+          toast({ title: "Marked as Best!", description: "The community now knows this is the most helpful solution." });
+        })
+        .catch(async (err) => {
+          errorEmitter.emit('permission-error', new FirestorePermissionError({
+            path: `answers/${answerId}`,
+            operation: 'update',
+            requestResourceData: answerUpdate
+          } satisfies SecurityRuleContext));
+        });
       
-      toast({ title: "Marked as Best!", description: "The community now knows this is the most helpful solution." });
     } catch (error: any) {
       toast({ variant: "destructive", title: "Action Failed", description: error.message });
     }
@@ -225,20 +251,34 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
 
     const voteId = `${user.uid}_${answerId}_Answer`;
     const voteRef = doc(db, 'votes', voteId);
-    
-    setDoc(voteRef, {
+    const voteData = {
       userId: user.uid,
       entityId: answerId,
       entityType: 'Answer',
       voteType: type,
       createdAt: serverTimestamp()
-    }).then(() => {
-      updateDoc(doc(db, 'answers', answerId), {
-        [type === 'upvote' ? 'upvoteCount' : 'downvoteCount']: increment(1)
+    };
+    
+    setDoc(voteRef, voteData)
+      .then(() => {
+        const updateData = { [type === 'upvote' ? 'upvoteCount' : 'downvoteCount']: increment(1) };
+        updateDoc(doc(db, 'answers', answerId), updateData)
+          .catch(async (e) => {
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+              path: `answers/${answerId}`,
+              operation: 'update',
+              requestResourceData: updateData
+            } satisfies SecurityRuleContext));
+          });
+      })
+      .catch(async (err) => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: `votes/${voteId}`,
+          operation: 'write',
+          requestResourceData: voteData
+        } satisfies SecurityRuleContext));
+        toast({ variant: "destructive", title: "Vote Failed" });
       });
-    }).catch(() => {
-      toast({ variant: "destructive", title: "Already Voted" });
-    });
   };
 
   const handleCopyAnswer = (answer: any) => {
@@ -280,13 +320,21 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
       const chatSnap = await getDoc(chatRef);
 
       if (!chatSnap.exists()) {
-        await setDoc(chatRef, {
+        const chatData = {
           id: chatId,
           type: 'direct',
           participants: [user.uid, targetUserId],
           updatedAt: serverTimestamp(),
           lastMessage: "Started a study session"
-        });
+        };
+        setDoc(chatRef, chatData)
+          .catch(async (err) => {
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+              path: `chats/${chatId}`,
+              operation: 'create',
+              requestResourceData: chatData
+            } satisfies SecurityRuleContext));
+          });
       }
       router.push(`/chat?id=${chatId}`);
     } catch (error: any) {
@@ -299,7 +347,7 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
       toast({ title: "Auth Required", description: "Please sign in." });
       return;
     }
-    if (!newAnswer.trim()) return;
+    if (!newAnswer.trim() || isSubmitting) return;
 
     setIsSubmitting(true);
 
@@ -340,12 +388,37 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
         }
       };
 
+      setNewAnswer("");
       addDoc(collection(db, 'answers'), answerData)
         .then(async () => {
-          updateDoc(doc(db, 'users', user.uid), { points: increment(isTeacher ? 20 : 5) });
-          updateDoc(doc(db, 'questions', questionId), { answerCount: increment(1) });
-          setNewAnswer("");
+          const userUpdate = { points: increment(isTeacher ? 20 : 5) };
+          updateDoc(doc(db, 'users', user.uid), userUpdate)
+            .catch(async (e) => {
+              errorEmitter.emit('permission-error', new FirestorePermissionError({
+                path: `users/${user.uid}`,
+                operation: 'update',
+                requestResourceData: userUpdate
+              } satisfies SecurityRuleContext));
+            });
+
+          const questionUpdate = { answerCount: increment(1) };
+          updateDoc(doc(db, 'questions', questionId), questionUpdate)
+            .catch(async (e) => {
+              errorEmitter.emit('permission-error', new FirestorePermissionError({
+                path: `questions/${questionId}`,
+                operation: 'update',
+                requestResourceData: questionUpdate
+              } satisfies SecurityRuleContext));
+            });
+
           toast({ title: isTeacher ? "Official Solution Published!" : "Answer Posted!" });
+        })
+        .catch(async (err) => {
+          errorEmitter.emit('permission-error', new FirestorePermissionError({
+            path: 'answers',
+            operation: 'create',
+            requestResourceData: answerData
+          } satisfies SecurityRuleContext));
         })
         .finally(() => setIsSubmitting(false));
     } catch (e) {
@@ -525,7 +598,7 @@ export function AnswerList({ questionId, questionOwnerId }: AnswerListProps) {
                 disabled={isSubmitting || !newAnswer.trim()}
                 className="rounded-2xl px-10 h-12 bg-primary font-bold shadow-lg shadow-primary/20"
               >
-                {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : "Submit Answer"}
+                {isSubmitting ? <Loader2 className="animate-spin h-5 w-5" /> : "Submit Answer"}
               </Button>
             </div>
           </CardContent>

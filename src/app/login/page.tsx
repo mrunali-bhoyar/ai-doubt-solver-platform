@@ -20,6 +20,8 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { BrainCircuit, Chrome, Loader2, GraduationCap, User as UserIcon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError, type SecurityRuleContext } from "@/firebase/errors";
 
 export default function LoginPage() {
   const auth = useAuth();
@@ -43,20 +45,32 @@ export default function LoginPage() {
 
   const syncUserToFirestore = async (user: any, displayName?: string, chosenRole?: string) => {
     const userRef = doc(db, 'users', user.uid);
-    const userSnap = await getDoc(userRef);
-
-    if (!userSnap.exists()) {
-      await setDoc(userRef, {
-        id: user.uid,
-        name: displayName || user.displayName || 'Anonymous User',
-        email: user.email,
-        role: chosenRole || 'student',
-        photoURL: user.photoURL || `https://picsum.photos/seed/${user.uid}/100/100`,
-        points: 0,
-        badgeIds: [],
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+    try {
+      const userSnap = await getDoc(userRef);
+      if (!userSnap.exists()) {
+        const userData = {
+          id: user.uid,
+          name: displayName || user.displayName || 'Anonymous User',
+          email: user.email,
+          role: chosenRole || 'student',
+          photoURL: user.photoURL || `https://picsum.photos/seed/${user.uid}/100/100`,
+          points: 0,
+          badgeIds: [],
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        
+        setDoc(userRef, userData)
+          .catch(async (err) => {
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+              path: `users/${user.uid}`,
+              operation: 'create',
+              requestResourceData: userData
+            } satisfies SecurityRuleContext));
+          });
+      }
+    } catch (e) {
+      console.warn("User sync check failed", e);
     }
   };
 
@@ -73,13 +87,12 @@ export default function LoginPage() {
       }
       router.push('/');
     } catch (error: any) {
+      setLoading(false);
       toast({
         variant: 'destructive',
         title: 'Authentication Error',
         description: error.message,
       });
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -91,13 +104,12 @@ export default function LoginPage() {
       await syncUserToFirestore(result.user, result.user.displayName || '', 'student');
       router.push('/');
     } catch (error: any) {
+      setLoading(false);
       toast({
         variant: 'destructive',
         title: 'Google Sign-In Error',
         description: error.message,
       });
-    } finally {
-      setLoading(false);
     }
   };
 
