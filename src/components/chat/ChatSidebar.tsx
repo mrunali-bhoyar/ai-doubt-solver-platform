@@ -1,13 +1,12 @@
-
 "use client";
 
 import { useUser, useFirestore, useCollection, useMemoFirebase } from "@/firebase";
-import { query, collection, where, orderBy } from "firebase/firestore";
+import { query, collection, where } from "firebase/firestore";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Loader2, Hash, User, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 
 interface ChatSidebarProps {
   selectedChatId: string | null;
@@ -19,33 +18,39 @@ export function ChatSidebar({ selectedChatId, onSelectChat }: ChatSidebarProps) 
   const db = useFirestore();
   const [search, setSearch] = useState("");
 
-  // Fetch subject group rooms - aligned with split security rules
+  // Simplified queries to avoid index requirements during prototype
   const groupRoomsQuery = useMemoFirebase(() => {
     return query(
       collection(db, 'chats'), 
-      where('type', '==', 'group'), 
-      orderBy('updatedAt', 'desc')
+      where('type', '==', 'group')
     );
   }, [db]);
 
-  // Fetch DMs where current user is a participant - aligned with split security rules
   const directChatsQuery = useMemoFirebase(() => {
     if (!user?.uid) return null;
     return query(
       collection(db, 'chats'), 
-      where('participants', 'array-contains', user.uid),
-      orderBy('updatedAt', 'desc')
+      where('participants', 'array-contains', user.uid)
     );
   }, [db, user?.uid]);
 
-  const { data: groups, isLoading: loadingGroups } = useCollection(groupRoomsQuery);
-  const { data: directChats, isLoading: loadingDirects } = useCollection(directChatsQuery);
+  const { data: rawGroups, isLoading: loadingGroups } = useCollection(groupRoomsQuery);
+  const { data: rawDirects, isLoading: loadingDirects } = useCollection(directChatsQuery);
 
-  const filteredGroups = groups?.filter(g => g.name?.toLowerCase().includes(search.toLowerCase()));
-  const filteredDirects = directChats?.filter(d => 
-    d.type === 'direct' && 
-    (d.lastMessage?.toLowerCase().includes(search.toLowerCase()) || search === "")
-  );
+  // Client-side sorting and filtering
+  const groups = useMemo(() => {
+    if (!rawGroups) return [];
+    return [...rawGroups]
+      .filter(g => g.name?.toLowerCase().includes(search.toLowerCase()))
+      .sort((a, b) => (b.updatedAt?.seconds || 0) - (a.updatedAt?.seconds || 0));
+  }, [rawGroups, search]);
+
+  const directChats = useMemo(() => {
+    if (!rawDirects) return [];
+    return [...rawDirects]
+      .filter(d => d.type === 'direct' && (d.lastMessage?.toLowerCase().includes(search.toLowerCase()) || search === ""))
+      .sort((a, b) => (b.updatedAt?.seconds || 0) - (a.updatedAt?.seconds || 0));
+  }, [rawDirects, search]);
 
   return (
     <div className="flex flex-col h-full">
@@ -69,7 +74,7 @@ export function ChatSidebar({ selectedChatId, onSelectChat }: ChatSidebarProps) 
             <p className="px-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Subject Rooms</p>
             {loadingGroups ? (
               <div className="flex justify-center p-4"><Loader2 className="animate-spin h-4 w-4 text-primary" /></div>
-            ) : filteredGroups?.map((group) => (
+            ) : groups?.map((group) => (
               <button
                 key={group.id}
                 onClick={() => onSelectChat(group.id)}
@@ -95,7 +100,7 @@ export function ChatSidebar({ selectedChatId, onSelectChat }: ChatSidebarProps) 
             <p className="px-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Direct Messages</p>
             {loadingDirects ? (
               <div className="flex justify-center p-4"><Loader2 className="animate-spin h-4 w-4 text-primary" /></div>
-            ) : filteredDirects && filteredDirects.length > 0 ? filteredDirects.map((chat) => (
+            ) : directChats && directChats.length > 0 ? directChats.map((chat) => (
               <button
                 key={chat.id}
                 onClick={() => onSelectChat(chat.id)}

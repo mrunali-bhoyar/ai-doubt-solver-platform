@@ -1,12 +1,11 @@
-
 "use client";
 
 import { Navbar } from "@/components/layout/Navbar";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { AIStudyBuddyWindow } from "@/components/chat/AIStudyBuddyWindow";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useUser, useFirestore, useCollection, useMemoFirebase } from "@/firebase";
-import { collection, query, where, orderBy, addDoc, serverTimestamp } from "firebase/firestore";
+import { collection, query, where, addDoc, serverTimestamp } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { Loader2, BrainCircuit, Plus, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,17 +20,26 @@ export default function AIStudyBuddyPage() {
   const [selectedChatId, setSelectedChatId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
 
-  // Stabilized query for AI sessions - explicitly filtering by userId to match security rules
+  // Simplified query to avoid index requirements during prototype
   const chatsQuery = useMemoFirebase(() => {
     if (!user?.uid) return null;
     return query(
       collection(db, 'ai_chats'),
-      where('userId', '==', user.uid),
-      orderBy('updatedAt', 'desc')
+      where('userId', '==', user.uid)
     );
   }, [db, user?.uid]);
 
-  const { data: chats, isLoading: loadingChats } = useCollection(chatsQuery);
+  const { data: rawChats, isLoading: loadingChats } = useCollection(chatsQuery);
+
+  // Sort client-side to avoid composite index requirements
+  const chats = useMemo(() => {
+    if (!rawChats) return [];
+    return [...rawChats].sort((a, b) => {
+      const timeA = a.updatedAt?.seconds || 0;
+      const timeB = b.updatedAt?.seconds || 0;
+      return timeB - timeA;
+    });
+  }, [rawChats]);
 
   const createNewSession = () => {
     if (!user) return;
@@ -50,11 +58,13 @@ export default function AIStudyBuddyPage() {
         setSelectedChatId(docRef.id);
       })
       .catch(async (error) => {
-        errorEmitter.emit('permission-error', new FirestorePermissionError({
-          path: 'ai_chats',
-          operation: 'create',
-          requestResourceData: sessionData
-        }));
+        if (error.code === 'permission-denied') {
+          errorEmitter.emit('permission-error', new FirestorePermissionError({
+            path: 'ai_chats',
+            operation: 'create',
+            requestResourceData: sessionData
+          }));
+        }
       })
       .finally(() => {
         setIsCreating(false);

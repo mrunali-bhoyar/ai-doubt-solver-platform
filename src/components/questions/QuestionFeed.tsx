@@ -1,12 +1,11 @@
-
 "use client";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { QuestionCard } from "./QuestionCard";
 import { useFirestore, useCollection, useMemoFirebase } from "@/firebase";
-import { collection, query, orderBy, limit, where } from "firebase/firestore";
+import { collection, query, orderBy, limit } from "firebase/firestore";
 import { Loader2, Flame, TrendingUp, Award, Zap, Filter, SearchX } from "lucide-react";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { 
   DropdownMenu, 
@@ -20,31 +19,28 @@ export function QuestionFeed() {
   const db = useFirestore();
   const [difficultyFilter, setDifficultyFilter] = useState<string>("all");
 
-  const buildQuery = (sortField: string) => {
-    let q = query(collection(db, 'questions'), orderBy(sortField, 'desc'), limit(20));
-    if (difficultyFilter !== "all") {
-      // Note: Firestore requires composite indexes for filtering + sorting.
-      // For the prototype, we fetch all and filter client-side if complexity arises,
-      // but here we'll try the direct query.
-      q = query(
-        collection(db, 'questions'), 
-        where('difficulty', '==', difficultyFilter),
-        orderBy(sortField, 'desc'), 
-        limit(20)
-      );
-    }
-    return q;
+  // We simplify queries by removing 'where' filters that require composite indexes
+  // and performing filtering client-side for a more reliable prototype experience.
+  const latestQuery = useMemoFirebase(() => query(collection(db, 'questions'), orderBy('createdAt', 'desc'), limit(50)), [db]);
+  const trendingQuery = useMemoFirebase(() => query(collection(db, 'questions'), orderBy('viewCount', 'desc'), limit(50)), [db]);
+  const hotQuery = useMemoFirebase(() => query(collection(db, 'questions'), orderBy('answerCount', 'desc'), limit(50)), [db]);
+  const topQuery = useMemoFirebase(() => query(collection(db, 'questions'), orderBy('upvoteCount', 'desc'), limit(50)), [db]);
+
+  const { data: latestRaw, isLoading: loadingLatest } = useCollection(latestQuery);
+  const { data: trendingRaw, isLoading: loadingTrending } = useCollection(trendingQuery);
+  const { data: hotRaw, isLoading: loadingHot } = useCollection(hotQuery);
+  const { data: topRaw, isLoading: loadingTop } = useCollection(topQuery);
+
+  const filterQuestions = (questions: any[] | null) => {
+    if (!questions) return [];
+    if (difficultyFilter === "all") return questions;
+    return questions.filter(q => q.difficulty === difficultyFilter);
   };
 
-  const latestQuery = useMemoFirebase(() => buildQuery('createdAt'), [db, difficultyFilter]);
-  const trendingQuery = useMemoFirebase(() => buildQuery('viewCount'), [db, difficultyFilter]);
-  const hotQuery = useMemoFirebase(() => buildQuery('answerCount'), [db, difficultyFilter]);
-  const topQuery = useMemoFirebase(() => buildQuery('upvoteCount'), [db, difficultyFilter]);
-
-  const { data: latestQuestions, isLoading: loadingLatest } = useCollection(latestQuery);
-  const { data: trendingQuestions, isLoading: loadingTrending } = useCollection(trendingQuery);
-  const { data: hotQuestions, isLoading: loadingHot } = useCollection(hotQuery);
-  const { data: topQuestions, isLoading: loadingTop } = useCollection(topQuery);
+  const latestQuestions = useMemo(() => filterQuestions(latestRaw), [latestRaw, difficultyFilter]);
+  const trendingQuestions = useMemo(() => filterQuestions(trendingRaw), [trendingRaw, difficultyFilter]);
+  const hotQuestions = useMemo(() => filterQuestions(hotRaw), [hotRaw, difficultyFilter]);
+  const topQuestions = useMemo(() => filterQuestions(topRaw), [topRaw, difficultyFilter]);
 
   const renderContent = (questions: any[], loading: boolean) => {
     if (loading) return <div className="flex justify-center py-20"><Loader2 className="h-10 w-10 animate-spin text-primary/30" /></div>;
@@ -110,19 +106,19 @@ export function QuestionFeed() {
         </div>
         
         <TabsContent value="latest" className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
-          {renderContent(latestQuestions || [], loadingLatest)}
+          {renderContent(latestQuestions, loadingLatest)}
         </TabsContent>
 
         <TabsContent value="trending" className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
-          {renderContent(trendingQuestions || [], loadingTrending)}
+          {renderContent(trendingQuestions, loadingTrending)}
         </TabsContent>
 
         <TabsContent value="hot" className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
-          {renderContent(hotQuestions || [], loadingHot)}
+          {renderContent(hotQuestions, loadingHot)}
         </TabsContent>
 
         <TabsContent value="top" className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
-          {renderContent(topQuestions || [], loadingTop)}
+          {renderContent(topQuestions, loadingTop)}
         </TabsContent>
       </Tabs>
     </div>
