@@ -99,18 +99,18 @@ service cloud.firestore {
 
     // AI Study Buddy Rules - Ownership-based security
     match /ai_chats/{chatId} {
-      // Allow user to list and get their own chats
-      allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
+      // Explicit rules for listing and getting to support query verification
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
       
-      // Allow user to create, update, or delete their own chats
-      allow write: if isSignedIn() && (
-        (resource == null || resource.data.userId == request.auth.uid) &&
-        (request.resource == null || request.resource.data.userId == request.auth.uid)
-      );
+      // Allow user to create sessions for themselves
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      
+      // Allow user to update or delete their own sessions
+      allow update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
 
       match /messages/{messageId} {
-        // Messages are private to the session owner
-        // Using a simpler check for the subcollection
+        // Messages are accessible to the user
         allow read, write: if isSignedIn();
       }
     }
