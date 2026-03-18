@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useUser, useFirestore, useCollection, useDoc, useMemoFirebase } from "@/firebase";
@@ -73,11 +72,14 @@ export function AIStudyBuddyWindow({ chatId }: AIStudyBuddyWindowProps) {
           }));
         });
 
-      // 2. Prepare history for AI
-      const history = (messages || []).map(m => ({
-        role: m.role === 'user' ? 'user' as const : 'model' as const,
-        content: [{ text: m.text }]
-      }));
+      // 2. Prepare history for AI (exclude current message if it appeared in messages collection via optimistic update)
+      // We filter by checking if createdAt exists, as serverTimestamp() is null in optimistic snapshots
+      const history = (messages || [])
+        .filter(m => m.createdAt && m.text !== studentMessage) 
+        .map(m => ({
+          role: m.role === 'user' ? 'user' as const : 'model' as const,
+          content: [{ text: m.text }]
+        }));
 
       // 3. Call AI Flow
       const aiResult = await aiStudyBuddyChat({
@@ -110,6 +112,7 @@ export function AIStudyBuddyWindow({ chatId }: AIStudyBuddyWindowProps) {
       }).catch(() => {});
 
     } catch (error: any) {
+      console.error("Study Buddy Error:", error);
       toast({ variant: "destructive", title: "SmartBuddy Error", description: "I'm having trouble thinking right now. Please try again." });
     } finally {
       setIsSending(false);

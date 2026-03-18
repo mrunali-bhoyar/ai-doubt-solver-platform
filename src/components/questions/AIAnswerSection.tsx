@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { instantAIAnswerGeneration } from "@/ai/flows/instant-ai-answer-generation-flow";
 import { explainLikeIm5 } from "@/ai/flows/ai-explain-like-im-5-mode";
-import { aiAnswerSummarization } from "@/ai/flows/ai-answer-summarization.ts";
+import { aiAnswerSummarization } from "@/ai/flows/ai-answer-summarization";
 import { generateRevisionNotes, type GenerateRevisionNotesOutput } from "@/ai/flows/generate-revision-notes-flow";
 import { translateContent } from "@/ai/flows/translate-content-flow";
 import { generateExamAnswer } from "@/ai/flows/generate-exam-answer-flow";
