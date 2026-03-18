@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Navbar } from "@/components/layout/Navbar";
@@ -41,10 +40,21 @@ export default function AdminAnalyticsPage() {
   const userDocRef = useMemoFirebase(() => user ? doc(db, 'users', user.uid) : null, [db, user]);
   const { data: profileData, isLoading: isProfileLoading } = useDoc(userDocRef);
 
-  // Fetch data for analytics
-  const allUsersQuery = useMemoFirebase(() => query(collection(db, 'users'), limit(1000)), [db]);
-  const allQuestionsQuery = useMemoFirebase(() => query(collection(db, 'questions'), limit(1000)), [db]);
-  const allAnswersQuery = useMemoFirebase(() => query(collection(db, 'answers'), limit(1000)), [db]);
+  // Fetch data for analytics - guarded for admin only
+  const allUsersQuery = useMemoFirebase(() => {
+    if (!user || profileData?.role !== 'admin') return null;
+    return query(collection(db, 'users'), limit(1000));
+  }, [db, user, profileData?.role]);
+
+  const allQuestionsQuery = useMemoFirebase(() => {
+    if (!user || profileData?.role !== 'admin') return null;
+    return query(collection(db, 'questions'), limit(1000));
+  }, [db, user, profileData?.role]);
+
+  const allAnswersQuery = useMemoFirebase(() => {
+    if (!user || profileData?.role !== 'admin') return null;
+    return query(collection(db, 'answers'), limit(1000));
+  }, [db, user, profileData?.role]);
 
   const { data: users, isLoading: loadingUsers } = useCollection(allUsersQuery);
   const { data: questions, isLoading: loadingQuestions } = useCollection(allQuestionsQuery);
@@ -92,12 +102,16 @@ export default function AdminAnalyticsPage() {
 
   const COLORS = ['#3333CC', '#4D8EFF', '#818CF8', '#C7D2FE', '#6366F1'];
 
-  if (isUserLoading || isProfileLoading || loadingUsers || loadingQuestions) {
+  if (isUserLoading || isProfileLoading || (user && profileData?.role === 'admin' && (loadingUsers || loadingQuestions))) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <Loader2 className="animate-spin h-10 w-10 text-primary" />
       </div>
     );
+  }
+
+  if (!user || profileData?.role !== 'admin') {
+    return null;
   }
 
   return (

@@ -31,7 +31,8 @@ service cloud.firestore {
     // --- Collection Rules ---
 
     match /users/{userId} {
-      allow read: if isSignedIn();
+      // Allow public read so guests can see leaderboards and solver profiles
+      allow read: if true;
       allow create: if isSignedIn() && request.auth.uid == userId;
       allow update: if isOwner(userId) || isAdmin();
       
@@ -79,7 +80,6 @@ service cloud.firestore {
     }
 
     match /chats/{chatId} {
-      // Simplified list rules to allow filtered queries without complex engine overhead
       allow list: if isSignedIn();
       
       allow get: if isSignedIn() && (
@@ -99,7 +99,6 @@ service cloud.firestore {
     }
 
     match /ai_chats/{chatId} {
-      // Simplified list rules to avoid engine "OR" evaluation failures
       allow list: if isSignedIn();
       
       allow get: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
