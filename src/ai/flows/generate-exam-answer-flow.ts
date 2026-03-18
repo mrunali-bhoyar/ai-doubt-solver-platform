@@ -7,7 +7,7 @@
  * - ExamAnswerOutput - The return type for the function.
  */
 
-import {ai} from '@/ai/genkit';
+import {ai, withAIRetry} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const ExamAnswerInputSchema = z.object({
@@ -24,7 +24,7 @@ export type ExamAnswerOutput = z.infer<typeof ExamAnswerOutputSchema>;
 export async function generateExamAnswer(
   input: ExamAnswerInput
 ): Promise<ExamAnswerOutput> {
-  return generateExamAnswerFlow(input);
+  return withAIRetry(() => generateExamAnswerFlow(input));
 }
 
 const prompt = ai.definePrompt({

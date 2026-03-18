@@ -5,7 +5,7 @@
  * - moderateContent - A function that evaluates text for spam, abuse, or irrelevance.
  */
 
-import {ai} from '@/ai/genkit';
+import {ai, withAIRetry} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const ModerationInputSchema = z.object({
@@ -20,7 +20,7 @@ const ModerationOutputSchema = z.object({
 });
 
 export async function moderateContent(input: {text: string, contentType: 'question' | 'answer'}) {
-  return moderateContentFlow(input);
+  return withAIRetry(() => moderateContentFlow(input));
 }
 
 const moderationPrompt = ai.definePrompt({

@@ -7,7 +7,7 @@
  * - CheckQuestionQualityOutput - The return type for the checkQuestionQuality function.
  */
 
-import {ai} from '@/ai/genkit';
+import {ai, withAIRetry} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const CheckQuestionQualityInputSchema = z.object({
@@ -24,10 +24,13 @@ const CheckQuestionQualityOutputSchema = z.object({
 });
 export type CheckQuestionQualityOutput = z.infer<typeof CheckQuestionQualityOutputSchema>;
 
+/**
+ * Robust wrapper for question quality analysis with retry logic.
+ */
 export async function checkQuestionQuality(
   input: CheckQuestionQualityInput
 ): Promise<CheckQuestionQualityOutput> {
-  return checkQuestionQualityFlow(input);
+  return withAIRetry(() => checkQuestionQualityFlow(input));
 }
 
 const prompt = ai.definePrompt({

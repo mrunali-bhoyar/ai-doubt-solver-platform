@@ -7,7 +7,7 @@
  * - GenerateQuizOutput - The return type for the function.
  */
 
-import {ai} from '@/ai/genkit';
+import {ai, withAIRetry} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const QuizQuestionSchema = z.object({
@@ -33,7 +33,7 @@ export type GenerateQuizOutput = z.infer<typeof GenerateQuizOutputSchema>;
 export async function generateQuiz(
   input: GenerateQuizInput
 ): Promise<GenerateQuizOutput> {
-  return generateQuizFlow(input);
+  return withAIRetry(() => generateQuizFlow(input));
 }
 
 const prompt = ai.definePrompt({

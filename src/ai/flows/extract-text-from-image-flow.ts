@@ -5,7 +5,7 @@
  * - extractTextFromImage - A function that handles image OCR and extraction.
  */
 
-import {ai} from '@/ai/genkit';
+import {ai, withAIRetry} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const ExtractTextFromImageInputSchema = z.object({
@@ -21,7 +21,7 @@ const ExtractTextFromImageOutputSchema = z.object({
 });
 
 export async function extractTextFromImage(input: {imageDataUri: string}) {
-  return extractTextFromImageFlow(input);
+  return withAIRetry(() => extractTextFromImageFlow(input));
 }
 
 const extractTextFromImageFlow = ai.defineFlow(

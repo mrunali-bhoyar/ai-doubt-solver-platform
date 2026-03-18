@@ -5,7 +5,7 @@
  * - predictSolveTime - A function that estimates solving duration in minutes.
  */
 
-import {ai} from '@/ai/genkit';
+import {ai, withAIRetry} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const PredictSolveTimeInputSchema = z.object({
@@ -19,7 +19,7 @@ const PredictSolveTimeOutputSchema = z.object({
 });
 
 export async function predictSolveTime(input: z.infer<typeof PredictSolveTimeInputSchema>) {
-  return predictSolveTimeFlow(input);
+  return withAIRetry(() => predictSolveTimeFlow(input));
 }
 
 const prompt = ai.definePrompt({

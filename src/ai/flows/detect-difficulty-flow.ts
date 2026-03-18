@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview A Genkit flow for detecting academic question difficulty.
@@ -6,7 +5,7 @@
  * - detectDifficulty - A function that classifies a question as easy, medium, or hard.
  */
 
-import {ai} from '@/ai/genkit';
+import {ai, withAIRetry} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const DetectDifficultyInputSchema = z.object({
@@ -20,7 +19,7 @@ const DetectDifficultyOutputSchema = z.object({
 });
 
 export async function detectDifficulty(input: z.infer<typeof DetectDifficultyInputSchema>) {
-  return detectDifficultyFlow(input);
+  return withAIRetry(() => detectDifficultyFlow(input));
 }
 
 const prompt = ai.definePrompt({

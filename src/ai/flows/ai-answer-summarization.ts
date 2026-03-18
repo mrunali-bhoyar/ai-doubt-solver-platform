@@ -7,7 +7,7 @@
  * - AiAnswerSummarizationOutput - The return type for the aiAnswerSummarization function.
  */
 
-import {ai} from '@/ai/genkit';
+import {ai, withAIRetry} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const AiAnswerSummarizationInputSchema = z.object({
@@ -21,7 +21,7 @@ const AiAnswerSummarizationOutputSchema = z.object({
 export type AiAnswerSummarizationOutput = z.infer<typeof AiAnswerSummarizationOutputSchema>;
 
 export async function aiAnswerSummarization(input: AiAnswerSummarizationInput): Promise<AiAnswerSummarizationOutput> {
-  return aiAnswerSummarizationFlow(input);
+  return withAIRetry(() => aiAnswerSummarizationFlow(input));
 }
 
 const aiAnswerSummarizationPrompt = ai.definePrompt({

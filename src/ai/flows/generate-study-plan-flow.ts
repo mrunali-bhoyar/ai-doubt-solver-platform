@@ -7,7 +7,7 @@
  * - StudyPlanOutput - The return type for the function.
  */
 
-import {ai} from '@/ai/genkit';
+import {ai, withAIRetry} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const StudyPlanInputSchema = z.object({
@@ -35,7 +35,7 @@ export type StudyPlanOutput = z.infer<typeof StudyPlanOutputSchema>;
 export async function generateStudyPlan(
   input: StudyPlanInput
 ): Promise<StudyPlanOutput> {
-  return generateStudyPlanFlow(input);
+  return withAIRetry(() => generateStudyPlanFlow(input));
 }
 
 const prompt = ai.definePrompt({

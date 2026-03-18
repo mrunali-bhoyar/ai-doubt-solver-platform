@@ -7,7 +7,7 @@
  * - AIStudyBuddyOutput - The AI's response text.
  */
 
-import {ai} from '@/ai/genkit';
+import {ai, withAIRetry} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const MessageSchema = z.object({
@@ -26,8 +26,11 @@ const AIStudyBuddyOutputSchema = z.object({
 });
 export type AIStudyBuddyOutput = z.infer<typeof AIStudyBuddyOutputSchema>;
 
+/**
+ * Robust wrapper for conversational AI Study Buddy with retry logic.
+ */
 export async function aiStudyBuddyChat(input: AIStudyBuddyInput): Promise<AIStudyBuddyOutput> {
-  return aiStudyBuddyChatFlow(input);
+  return withAIRetry(() => aiStudyBuddyChatFlow(input));
 }
 
 const studyBuddyPrompt = ai.definePrompt({

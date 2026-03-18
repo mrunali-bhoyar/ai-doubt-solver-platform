@@ -7,7 +7,7 @@
  * - GenerateRevisionNotesOutput - The return type for the generateRevisionNotes function.
  */
 
-import {ai} from '@/ai/genkit';
+import {ai, withAIRetry} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const GenerateRevisionNotesInputSchema = z.object({
@@ -28,7 +28,7 @@ export type GenerateRevisionNotesOutput = z.infer<typeof GenerateRevisionNotesOu
 export async function generateRevisionNotes(
   input: GenerateRevisionNotesInput
 ): Promise<GenerateRevisionNotesOutput> {
-  return generateRevisionNotesFlow(input);
+  return withAIRetry(() => generateRevisionNotesFlow(input));
 }
 
 const prompt = ai.definePrompt({

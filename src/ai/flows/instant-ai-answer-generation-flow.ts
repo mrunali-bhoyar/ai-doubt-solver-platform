@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview This file defines a Genkit flow for generating instant AI-powered academic answers.
@@ -8,7 +7,7 @@
  * - InstantAIAnswerGenerationOutput - The return type for the instantAIAnswerGeneration function.
  */
 
-import {ai} from '@/ai/genkit';
+import {ai, withAIRetry} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const InstantAIAnswerGenerationInputSchema = z.object({
@@ -33,10 +32,13 @@ const InstantAIAnswerGenerationOutputSchema = z.object({
 export type InstantAIAnswerGenerationOutput =
   z.infer<typeof InstantAIAnswerGenerationOutputSchema>;
 
+/**
+ * Robust wrapper for instant AI answer generation with retry logic and error handling.
+ */
 export async function instantAIAnswerGeneration(
   input: InstantAIAnswerGenerationInput
 ): Promise<InstantAIAnswerGenerationOutput> {
-  return instantAIAnswerGenerationFlow(input);
+  return withAIRetry(() => instantAIAnswerGenerationFlow(input));
 }
 
 const instantAIAnswerGenerationPrompt = ai.definePrompt({

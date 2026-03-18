@@ -7,7 +7,7 @@
  * - ExplainLikeIm5Output - The return type for the explainLikeIm5 function.
  */
 
-import {ai} from '@/ai/genkit';
+import {ai, withAIRetry} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const ExplainLikeIm5InputSchema = z.object({
@@ -25,7 +25,7 @@ export type ExplainLikeIm5Output = z.infer<typeof ExplainLikeIm5OutputSchema>;
 export async function explainLikeIm5(
   input: ExplainLikeIm5Input
 ): Promise<ExplainLikeIm5Output> {
-  return explainLikeIm5Flow(input);
+  return withAIRetry(() => explainLikeIm5Flow(input));
 }
 
 const prompt = ai.definePrompt({

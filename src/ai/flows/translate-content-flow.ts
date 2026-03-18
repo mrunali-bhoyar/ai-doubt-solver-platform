@@ -5,7 +5,7 @@
  * - translateContent - A function that translates text into English, Hindi, or Marathi.
  */
 
-import {ai} from '@/ai/genkit';
+import {ai, withAIRetry} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const TranslateInputSchema = z.object({
@@ -18,7 +18,7 @@ const TranslateOutputSchema = z.object({
 });
 
 export async function translateContent(input: {text: string, targetLanguage: 'english' | 'hindi' | 'marathi'}) {
-  return translateContentFlow(input);
+  return withAIRetry(() => translateContentFlow(input));
 }
 
 const translatePrompt = ai.definePrompt({

@@ -7,7 +7,7 @@
  * - LearningSuggestionsOutput - The return type for the function.
  */
 
-import {ai} from '@/ai/genkit';
+import {ai, withAIRetry} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const CategoryStatsSchema = z.object({
@@ -35,7 +35,7 @@ export type LearningSuggestionsOutput = z.infer<typeof LearningSuggestionsOutput
 export async function generateLearningSuggestions(
   input: LearningSuggestionsInput
 ): Promise<LearningSuggestionsOutput> {
-  return generateLearningSuggestionsFlow(input);
+  return withAIRetry(() => generateLearningSuggestionsFlow(input));
 }
 
 const prompt = ai.definePrompt({

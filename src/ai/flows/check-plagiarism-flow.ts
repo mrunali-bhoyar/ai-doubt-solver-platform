@@ -5,7 +5,7 @@
  * - checkPlagiarism - A function that compares a new answer against existing ones.
  */
 
-import {ai} from '@/ai/genkit';
+import {ai, withAIRetry} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const PlagiarismInputSchema = z.object({
@@ -20,7 +20,7 @@ const PlagiarismOutputSchema = z.object({
 });
 
 export async function checkPlagiarism(input: {newAnswer: string, existingAnswers: string[]}) {
-  return checkPlagiarismFlow(input);
+  return withAIRetry(() => checkPlagiarismFlow(input));
 }
 
 const plagiarismPrompt = ai.definePrompt({
