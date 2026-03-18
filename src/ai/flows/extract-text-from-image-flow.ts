@@ -32,7 +32,6 @@ const extractTextFromImageFlow = ai.defineFlow(
   },
   async (input) => {
     const {output} = await ai.generate({
-      model: 'googleai/gemini-1.5-flash',
       prompt: [
         {media: {url: input.imageDataUri}},
         {text: "You are a professional academic OCR assistant. Extract all text, mathematical formulas, and problem statements from this image. Provide the output as clean, formatted text. Do not include any introductory or concluding remarks, just the extracted content."},

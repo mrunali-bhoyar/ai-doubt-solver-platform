@@ -33,11 +33,15 @@ export async function aiStudyBuddyChat(input: AIStudyBuddyInput): Promise<AIStud
   return withAIRetry(() => aiStudyBuddyChatFlow(input));
 }
 
-const studyBuddyPrompt = ai.definePrompt({
-  name: 'studyBuddyPrompt',
-  input: { schema: AIStudyBuddyInputSchema },
-  model: 'googleai/gemini-1.5-flash',
-  system: `You are "SmartBuddy", an expert personal academic tutor. 
+const aiStudyBuddyChatFlow = ai.defineFlow(
+  {
+    name: 'aiStudyBuddyChatFlow',
+    inputSchema: AIStudyBuddyInputSchema,
+    outputSchema: AIStudyBuddyOutputSchema,
+  },
+  async input => {
+    const response = await ai.generate({
+      system: `You are "SmartBuddy", an expert personal academic tutor. 
 Your goal is to guide students through complex topics, help them solve problems, and encourage deep understanding.
 
 PERSONALITY:
@@ -50,19 +54,7 @@ PERSONALITY:
 FORMATTING:
 - Use Markdown for bold text, lists, and code snippets.
 - Keep responses concise but thorough.`,
-  prompt: '{{{message}}}',
-});
-
-const aiStudyBuddyChatFlow = ai.defineFlow(
-  {
-    name: 'aiStudyBuddyChatFlow',
-    inputSchema: AIStudyBuddyInputSchema,
-    outputSchema: AIStudyBuddyOutputSchema,
-  },
-  async input => {
-    const response = await ai.generate({
-      model: 'googleai/gemini-1.5-flash',
-      prompt: studyBuddyPrompt(input),
+      prompt: input.message,
       history: input.history,
     });
 

@@ -1,8 +1,12 @@
 import {genkit} from 'genkit';
 import {googleAI} from '@genkit-ai/google-genai';
 
+/**
+ * Global Genkit instance configured with the Google AI plugin.
+ * We use 'v1' apiVersion for maximum stability across regions.
+ */
 export const ai = genkit({
-  plugins: [googleAI()],
+  plugins: [googleAI({ apiVersion: 'v1' })],
   model: 'googleai/gemini-1.5-flash',
 });
 
@@ -36,7 +40,7 @@ export async function withAIRetry<T>(fn: () => Promise<T>, maxRetries = 2, delay
         continue;
       }
       
-      // If it's a 404 (Model not found) or other non-retriable error, break immediately to avoid waiting
+      // If it's a 404 (Model not found) or other non-retriable error, break immediately
       break;
     }
   }
@@ -44,9 +48,9 @@ export async function withAIRetry<T>(fn: () => Promise<T>, maxRetries = 2, delay
   // Normalize the error message for the UI
   let errorMessage = lastError?.message || "The AI service is currently busy. Please try again in a few moments.";
   
-  // Specific guidance for 404 errors which are often configuration-related
+  // Specific guidance for 404 errors
   if (errorMessage.includes('404') || errorMessage.toLowerCase().includes('not found')) {
-    errorMessage = `AI Configuration Error: The Gemini model was not found at the API endpoint. This usually indicates an issue with the API key permissions or regional availability in Google AI Studio.`;
+    errorMessage = `AI Configuration Error: The Gemini model was not found at the API endpoint. Please ensure your API key has access to 'gemini-1.5-flash' in your region.`;
   } else if (errorMessage.toLowerCase().includes('safety')) {
     errorMessage = `The AI could not generate a response because the content was flagged by safety filters. Please rephrase your question.`;
   }
