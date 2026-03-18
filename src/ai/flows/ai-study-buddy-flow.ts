@@ -41,6 +41,7 @@ const aiStudyBuddyChatFlow = ai.defineFlow(
   },
   async input => {
     // For conversation flows, Genkit supports passing a system instruction and history directly
+    // Using the default model configured in genkit.ts
     const response = await ai.generate({
       system: `You are "SmartBuddy", an expert personal academic tutor. 
 Your goal is to guide students through complex topics, help them solve problems, and encourage deep understanding.
@@ -59,6 +60,8 @@ FORMATTING:
       history: input.history,
     });
 
-    return { response: response.text || "I'm sorry, I couldn't process that. Can you rephrase your question?" };
+    return { 
+      response: response.text || "I'm sorry, I couldn't process that. Can you rephrase your question?" 
+    };
   }
 );
