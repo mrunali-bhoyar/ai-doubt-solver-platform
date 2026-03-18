@@ -40,21 +40,21 @@ export default function AdminAnalyticsPage() {
   const userDocRef = useMemoFirebase(() => user ? doc(db, 'users', user.uid) : null, [db, user]);
   const { data: profileData, isLoading: isProfileLoading } = useDoc(userDocRef);
 
-  // Fetch data for analytics - guarded for admin only
+  // Fetch data for analytics - strictly guarded for admin only and after profile is loaded
   const allUsersQuery = useMemoFirebase(() => {
-    if (!user || profileData?.role !== 'admin') return null;
+    if (!user || !profileData || profileData.role !== 'admin') return null;
     return query(collection(db, 'users'), limit(1000));
-  }, [db, user, profileData?.role]);
+  }, [db, user, profileData]);
 
   const allQuestionsQuery = useMemoFirebase(() => {
-    if (!user || profileData?.role !== 'admin') return null;
+    if (!user || !profileData || profileData.role !== 'admin') return null;
     return query(collection(db, 'questions'), limit(1000));
-  }, [db, user, profileData?.role]);
+  }, [db, user, profileData]);
 
   const allAnswersQuery = useMemoFirebase(() => {
-    if (!user || profileData?.role !== 'admin') return null;
+    if (!user || !profileData || profileData.role !== 'admin') return null;
     return query(collection(db, 'answers'), limit(1000));
-  }, [db, user, profileData?.role]);
+  }, [db, user, profileData]);
 
   const { data: users, isLoading: loadingUsers } = useCollection(allUsersQuery);
   const { data: questions, isLoading: loadingQuestions } = useCollection(allQuestionsQuery);
@@ -88,7 +88,8 @@ export default function AdminAnalyticsPage() {
     if (!questions) return [];
     const counts: Record<string, number> = {};
     questions.forEach(q => {
-      counts[q.categoryId] = (counts[q.categoryId] || 0) + 1;
+      const cat = q.categoryId || 'Other';
+      counts[cat] = (counts[cat] || 0) + 1;
     });
     return Object.entries(counts).map(([name, value]) => ({ name, value }));
   }, [questions]);

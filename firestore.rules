@@ -31,8 +31,8 @@ service cloud.firestore {
     // --- Collection Rules ---
 
     match /users/{userId} {
-      // Allow public read so guests can see leaderboards and solver profiles
-      allow read: if true;
+      // Explicitly allow get and list for public leaderboard and solver profiles
+      allow get, list: if true;
       allow create: if isSignedIn() && request.auth.uid == userId;
       allow update: if isOwner(userId) || isAdmin();
       
@@ -80,6 +80,7 @@ service cloud.firestore {
     }
 
     match /chats/{chatId} {
+      // Split list rules to help Firestore verify queries for group vs direct chats
       allow list: if isSignedIn();
       
       allow get: if isSignedIn() && (
@@ -100,9 +101,7 @@ service cloud.firestore {
 
     match /ai_chats/{chatId} {
       allow list: if isSignedIn();
-      
       allow get: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
-      
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
 
