@@ -36,6 +36,7 @@ export async function aiStudyBuddyChat(input: AIStudyBuddyInput): Promise<AIStud
 const studyBuddyPrompt = ai.definePrompt({
   name: 'studyBuddyPrompt',
   input: { schema: AIStudyBuddyInputSchema },
+  model: 'googleai/gemini-1.5-flash',
   system: `You are "SmartBuddy", an expert personal academic tutor. 
 Your goal is to guide students through complex topics, help them solve problems, and encourage deep understanding.
 
@@ -60,6 +61,7 @@ const aiStudyBuddyChatFlow = ai.defineFlow(
   },
   async input => {
     const response = await ai.generate({
+      model: 'googleai/gemini-1.5-flash',
       prompt: studyBuddyPrompt(input),
       history: input.history,
     });
