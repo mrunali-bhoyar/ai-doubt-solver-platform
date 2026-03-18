@@ -40,6 +40,7 @@ const aiStudyBuddyChatFlow = ai.defineFlow(
     outputSchema: AIStudyBuddyOutputSchema,
   },
   async input => {
+    // For conversation flows, Genkit supports passing a system instruction and history directly
     const response = await ai.generate({
       system: `You are "SmartBuddy", an expert personal academic tutor. 
 Your goal is to guide students through complex topics, help them solve problems, and encourage deep understanding.

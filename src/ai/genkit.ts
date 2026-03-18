@@ -3,10 +3,10 @@ import {googleAI} from '@genkit-ai/google-genai';
 
 /**
  * Global Genkit instance configured with the Google AI plugin.
- * We use 'v1' apiVersion for maximum stability across regions.
+ * We use 'v1beta' to ensure full support for system instructions and multimodal features.
  */
 export const ai = genkit({
-  plugins: [googleAI({ apiVersion: 'v1' })],
+  plugins: [googleAI({ apiVersion: 'v1beta' })],
   model: 'googleai/gemini-1.5-flash',
 });
 
@@ -48,9 +48,11 @@ export async function withAIRetry<T>(fn: () => Promise<T>, maxRetries = 2, delay
   // Normalize the error message for the UI
   let errorMessage = lastError?.message || "The AI service is currently busy. Please try again in a few moments.";
   
-  // Specific guidance for 404 errors
+  // Specific guidance for configuration errors
   if (errorMessage.includes('404') || errorMessage.toLowerCase().includes('not found')) {
-    errorMessage = `AI Configuration Error: The Gemini model was not found at the API endpoint. Please ensure your API key has access to 'gemini-1.5-flash' in your region.`;
+    errorMessage = `AI Configuration Error: The Gemini model was not found. Please ensure your API key has access to 'gemini-1.5-flash' and that the region is supported.`;
+  } else if (errorMessage.toLowerCase().includes('systeminstruction')) {
+    errorMessage = `AI Protocol Error: The API endpoint does not recognize system instructions. Using v1beta usually resolves this.`;
   } else if (errorMessage.toLowerCase().includes('safety')) {
     errorMessage = `The AI could not generate a response because the content was flagged by safety filters. Please rephrase your question.`;
   }
