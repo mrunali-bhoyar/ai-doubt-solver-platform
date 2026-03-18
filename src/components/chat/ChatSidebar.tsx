@@ -2,10 +2,9 @@
 "use client";
 
 import { useUser, useFirestore, useCollection, useMemoFirebase } from "@/firebase";
-import { query, collection, where, orderBy, doc, getDoc } from "firebase/firestore";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { query, collection, where, orderBy } from "firebase/firestore";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Badge } from "@/components/ui/badge";
 import { Loader2, Hash, User, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
@@ -20,27 +19,33 @@ export function ChatSidebar({ selectedChatId, onSelectChat }: ChatSidebarProps) 
   const db = useFirestore();
   const [search, setSearch] = useState("");
 
-  // Fetch subject group rooms
+  // Fetch subject group rooms - aligned with split security rules
   const groupRoomsQuery = useMemoFirebase(() => {
-    return query(collection(db, 'chats'), where('type', '==', 'group'), orderBy('updatedAt', 'desc'));
-  }, [db]);
-
-  // Fetch DMs where current user is a participant
-  const directChatsQuery = useMemoFirebase(() => {
-    if (!user) return null;
     return query(
       collection(db, 'chats'), 
-      where('type', '==', 'direct'), 
+      where('type', '==', 'group'), 
+      orderBy('updatedAt', 'desc')
+    );
+  }, [db]);
+
+  // Fetch DMs where current user is a participant - aligned with split security rules
+  const directChatsQuery = useMemoFirebase(() => {
+    if (!user?.uid) return null;
+    return query(
+      collection(db, 'chats'), 
       where('participants', 'array-contains', user.uid),
       orderBy('updatedAt', 'desc')
     );
-  }, [db, user]);
+  }, [db, user?.uid]);
 
   const { data: groups, isLoading: loadingGroups } = useCollection(groupRoomsQuery);
   const { data: directChats, isLoading: loadingDirects } = useCollection(directChatsQuery);
 
   const filteredGroups = groups?.filter(g => g.name?.toLowerCase().includes(search.toLowerCase()));
-  const filteredDirects = directChats?.filter(d => d.lastMessage?.toLowerCase().includes(search.toLowerCase()));
+  const filteredDirects = directChats?.filter(d => 
+    d.type === 'direct' && 
+    (d.lastMessage?.toLowerCase().includes(search.toLowerCase()) || search === "")
+  );
 
   return (
     <div className="flex flex-col h-full">

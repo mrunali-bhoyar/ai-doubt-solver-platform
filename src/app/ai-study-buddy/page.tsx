@@ -21,9 +21,9 @@ export default function AIStudyBuddyPage() {
   const [selectedChatId, setSelectedChatId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
 
-  // Stabilized query for AI sessions - explicitly filtering by userId
+  // Stabilized query for AI sessions - explicitly filtering by userId to match security rules
   const chatsQuery = useMemoFirebase(() => {
-    if (!user) return null;
+    if (!user?.uid) return null;
     return query(
       collection(db, 'ai_chats'),
       where('userId', '==', user.uid),

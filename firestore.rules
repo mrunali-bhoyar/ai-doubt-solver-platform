@@ -81,10 +81,16 @@ service cloud.firestore {
     }
 
     match /chats/{chatId} {
-      allow get, list: if isSignedIn() && (
+      // Split list rules to support individual filtered queries (Groups vs DMs)
+      allow list: if isSignedIn() && resource.data.type == 'group';
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participants;
+      
+      // Get covers both scenarios
+      allow get: if isSignedIn() && (
         resource.data.type == 'group' || 
         request.auth.uid in resource.data.participants
       );
+      
       allow create: if isSignedIn();
       allow update: if isSignedIn() && (
         resource.data.type == 'group' || 
@@ -97,20 +103,16 @@ service cloud.firestore {
       }
     }
 
-    // AI Study Buddy Rules - Ownership-based security
+    // AI Study Buddy Rules - Ownership-based security optimized for listing
     match /ai_chats/{chatId} {
-      // Explicit rules for listing and getting to support query verification
+      // Allow list and get if the user owns the session
       allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
       allow get: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
       
-      // Allow user to create sessions for themselves
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      
-      // Allow user to update or delete their own sessions
       allow update, delete: if isSignedIn() && resource.data.userId == request.auth.uid;
 
       match /messages/{messageId} {
-        // Messages are accessible to the user
         allow read, write: if isSignedIn();
       }
     }
