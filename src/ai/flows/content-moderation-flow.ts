@@ -20,7 +20,12 @@ const ModerationOutputSchema = z.object({
 });
 
 export async function moderateContent(input: {text: string, contentType: 'question' | 'answer'}) {
-  return withAIRetry(() => moderateContentFlow(input));
+  const result = await withAIRetry(() => moderateContentFlow(input));
+  // If the result is a string (fallback from withAIRetry), default to safe to avoid blocking valid user input
+  if (typeof result === 'string') {
+    return { isSafe: true, category: 'safe' as const };
+  }
+  return result as z.infer<typeof ModerationOutputSchema>;
 }
 
 const moderationPrompt = ai.definePrompt({

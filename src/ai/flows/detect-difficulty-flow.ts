@@ -19,7 +19,11 @@ const DetectDifficultyOutputSchema = z.object({
 });
 
 export async function detectDifficulty(input: z.infer<typeof DetectDifficultyInputSchema>) {
-  return withAIRetry(() => detectDifficultyFlow(input));
+  const result = await withAIRetry(() => detectDifficultyFlow(input));
+  if (typeof result === 'string') {
+    return { difficulty: 'medium' as const, reasoning: "Default difficulty applied during service peak." };
+  }
+  return result;
 }
 
 const prompt = ai.definePrompt({

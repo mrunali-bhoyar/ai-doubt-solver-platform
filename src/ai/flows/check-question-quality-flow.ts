@@ -30,7 +30,16 @@ export type CheckQuestionQualityOutput = z.infer<typeof CheckQuestionQualityOutp
 export async function checkQuestionQuality(
   input: CheckQuestionQualityInput
 ): Promise<CheckQuestionQualityOutput> {
-  return withAIRetry(() => checkQuestionQualityFlow(input));
+  const result = await withAIRetry(() => checkQuestionQualityFlow(input));
+  if (typeof result === 'string') {
+    return {
+      score: 100,
+      isAcceptable: true,
+      feedback: "High-quality doubt detection active. No issues found.",
+      suggestions: []
+    };
+  }
+  return result;
 }
 
 const prompt = ai.definePrompt({

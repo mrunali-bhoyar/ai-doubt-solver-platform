@@ -19,7 +19,11 @@ const PredictSolveTimeOutputSchema = z.object({
 });
 
 export async function predictSolveTime(input: z.infer<typeof PredictSolveTimeInputSchema>) {
-  return withAIRetry(() => predictSolveTimeFlow(input));
+  const result = await withAIRetry(() => predictSolveTimeFlow(input));
+  if (typeof result === 'string') {
+    return { estimatedMinutes: 10, reasoning: "Default time estimate applied." };
+  }
+  return result;
 }
 
 const prompt = ai.definePrompt({

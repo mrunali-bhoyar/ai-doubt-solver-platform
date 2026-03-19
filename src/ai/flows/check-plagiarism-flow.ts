@@ -20,7 +20,11 @@ const PlagiarismOutputSchema = z.object({
 });
 
 export async function checkPlagiarism(input: {newAnswer: string, existingAnswers: string[]}) {
-  return withAIRetry(() => checkPlagiarismFlow(input));
+  const result = await withAIRetry(() => checkPlagiarismFlow(input));
+  if (typeof result === 'string') {
+    return { isPlagiarized: false, similarityScore: 0 };
+  }
+  return result;
 }
 
 const plagiarismPrompt = ai.definePrompt({
