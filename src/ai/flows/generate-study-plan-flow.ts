@@ -27,6 +27,10 @@ const DailyTaskSchema = z.object({
 const StudyPlanOutputSchema = z.object({
   planTitle: z.string().describe('A catchy name for the study plan.'),
   daysRemaining: z.number().describe('Calculated days until the exam.'),
+  subjectWeightage: z.array(z.object({
+    subject: z.string(),
+    percentage: z.number().describe('Calculated priority percentage (0-100) based on perceived difficulty and exam proximity.')
+  })).describe('An analytic breakdown of which subjects need the most focus.'),
   schedule: z.array(DailyTaskSchema).describe('A structured day-by-day roadmap.'),
   expertTips: z.array(z.string()).describe('General advice for exam success.'),
 });
@@ -44,7 +48,7 @@ const prompt = ai.definePrompt({
   output: {schema: StudyPlanOutputSchema},
   prompt: `You are an expert academic counselor and time-management coach. 
 
-Create a comprehensive study plan for {{{userName}}} for their upcoming exam on {{{examDate}}}.
+Create a comprehensive, analytic study roadmap for {{{userName}}} for their upcoming exam on {{{examDate}}}.
 
 Their weak subjects are: 
 {{#each weakSubjects}}
@@ -54,10 +58,11 @@ Their weak subjects are:
 INSTRUCTIONS:
 1. Calculate how many days are left from today until {{{examDate}}}.
 2. Provide a structured plan for the first 7 days (or the remaining days if less than 7).
-3. Prioritize the "Weak Subjects" in the first half of the plan.
-4. Include specific tasks like "Practice 10 MCQ questions", "Review formulas", or "Read Chapter 4".
-5. Provide 3 high-impact "Expert Tips" specifically for handling exam stress and long study sessions.
-6. Keep the tone professional, motivating, and highly organized.`,
+3. ANALYTIC WEIGHTAGE: Assign a percentage priority to each weak subject based on its likely complexity and the time remaining. Ensure the sum is 100%.
+4. STRATEGIC ROADMAP: Prioritize the "Weak Subjects" early in the schedule when focus is highest.
+5. Include specific, actionable tasks like "Solve 5 practice problems", "Review formulas for Chapter 2", or "Draw 3 diagrams".
+6. Provide 3 high-impact "Expert Tips" specifically for handling exam stress and long study sessions.
+7. Keep the tone professional, motivating, and highly organized.`,
 });
 
 const generateStudyPlanFlow = ai.defineFlow(

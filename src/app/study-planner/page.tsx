@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
 import { 
   Calendar as CalendarIcon, 
   Loader2, 
@@ -22,7 +23,10 @@ import {
   ArrowRight,
   Lightbulb,
   X,
-  RotateCcw
+  RotateCcw,
+  BarChart3,
+  TrendingUp,
+  Target
 } from "lucide-react";
 import { useState } from "react";
 import { format } from "date-fns";
@@ -67,7 +71,7 @@ export default function StudyPlannerPage() {
         userName: user?.displayName || "Student"
       });
       setPlan(result);
-      toast({ title: "Response Received", description: "AI has processed your preparation request." });
+      toast({ title: "Roadmap Built", description: "AI has generated your analytic study roadmap." });
     } catch (error) {
       toast({ variant: "destructive", title: "Generation Failed", description: "AI counselor is currently busy." });
     } finally {
@@ -91,9 +95,9 @@ export default function StudyPlannerPage() {
                    <Sparkles className="h-4 w-4" />
                    <span className="text-[10px] font-bold uppercase tracking-widest">Powered by SmartDoubt AI</span>
                 </div>
-                <h1 className="text-4xl font-headline font-bold">AI Study Planner</h1>
+                <h1 className="text-4xl font-headline font-bold">Analytic Study Roadmap</h1>
                 <p className="text-indigo-100 max-w-lg">
-                  Stop procrastinating. Tell us your exam date and your weak areas, and our AI will build a high-impact preparation schedule for you.
+                  Get a data-driven preparation schedule. We calculate subject weightage and daily blocks to ensure you master your weak areas before the exam.
                 </p>
              </div>
           </div>
@@ -137,7 +141,7 @@ export default function StudyPlannerPage() {
                     <Label>Weak Subjects</Label>
                     <form onSubmit={handleAddSubject} className="flex gap-2">
                       <Input 
-                        placeholder="e.g. Organic Chemistry" 
+                        placeholder="e.g. Quantum Physics" 
                         value={currentSubject}
                         onChange={(e) => setCurrentSubject(e.target.value)}
                         className="rounded-xl h-12"
@@ -150,13 +154,13 @@ export default function StudyPlannerPage() {
                       {subjects.map((s, i) => (
                         <Badge key={i} variant="secondary" className="rounded-full px-3 py-1.5 flex items-center gap-2 group">
                           {s}
-                          <button onClick={() => removeSubject(i)} className="text-muted-foreground hover:text-destructive">
+                          <button onClick={() => removeSubject(i)} className="text-muted-foreground hover:text-destructive transition-colors">
                             <X className="h-3 w-3" />
                           </button>
                         </Badge>
                       ))}
                       {subjects.length === 0 && (
-                        <p className="text-xs text-muted-foreground italic">Add the subjects you want to focus on.</p>
+                        <p className="text-xs text-muted-foreground italic">Add subjects you want to focus on.</p>
                       )}
                     </div>
                   </div>
@@ -166,7 +170,7 @@ export default function StudyPlannerPage() {
                     disabled={loading || !date || subjects.length === 0}
                     className="w-full h-14 rounded-2xl font-bold bg-primary hover:bg-primary/90 shadow-lg shadow-primary/20 gap-3"
                   >
-                    {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Sparkles className="h-5 w-5" />}
+                    {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <BarChart3 className="h-5 w-5" />}
                     Build Roadmap
                   </Button>
                 </CardContent>
@@ -181,15 +185,15 @@ export default function StudyPlannerPage() {
                     <Sparkles className="h-8 w-8 text-primary absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
                   </div>
                   <div className="space-y-2">
-                    <h3 className="text-xl font-bold">Strategizing Your Prep...</h3>
-                    <p className="text-sm text-muted-foreground max-w-xs">AI is calculating time blocks and subject weightage based on your goals.</p>
+                    <h3 className="text-xl font-bold">Analyzing Subject Weightage...</h3>
+                    <p className="text-sm text-muted-foreground max-w-xs">AI is calculating time blocks and priority scores based on your exam date.</p>
                   </div>
                 </div>
               ) : plan ? (
                 typeof plan === 'string' ? (
                   <div className="h-[400px] flex flex-col items-center justify-center text-center space-y-6 bg-white rounded-[2.5rem] border-2 border-dashed p-12 animate-in fade-in slide-in-from-bottom-2">
                     <div className="bg-primary/5 p-6 rounded-full">
-                      <Sparkles className="h-12 w-12 text-primary/40" />
+                      <Target className="h-12 w-12 text-primary/40" />
                     </div>
                     <div className="space-y-2">
                       <h3 className="text-xl font-bold">Academic Insight</h3>
@@ -204,16 +208,48 @@ export default function StudyPlannerPage() {
                   <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
                     <div className="flex items-center justify-between px-4">
                       <div className="space-y-1">
-                        <h2 className="text-2xl font-headline font-bold">{plan.planTitle || 'Your Study Roadmap'}</h2>
-                        <p className="text-sm text-muted-foreground font-bold uppercase tracking-widest flex items-center gap-2">
-                          <Clock className="h-4 w-4 text-primary" />
-                          {plan.daysRemaining} Days Until Exam
-                        </p>
+                        <h2 className="text-2xl font-headline font-bold">{plan.planTitle || 'Your Analytic Roadmap'}</h2>
+                        <div className="flex items-center gap-4">
+                          <p className="text-sm text-muted-foreground font-bold uppercase tracking-widest flex items-center gap-2">
+                            <Clock className="h-4 w-4 text-primary" />
+                            {plan.daysRemaining} Days Remaining
+                          </p>
+                          <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">AI Optimized</Badge>
+                        </div>
                       </div>
-                      <Button variant="outline" className="rounded-xl font-bold" onClick={() => window.print()}>Export Plan</Button>
+                      <Button variant="outline" className="rounded-xl font-bold hidden sm:flex" onClick={() => window.print()}>Export Plan</Button>
                     </div>
 
+                    {/* Analytics Section */}
+                    {plan.subjectWeightage && (
+                      <Card className="border-none shadow-xl rounded-[2rem] overflow-hidden bg-white">
+                        <CardHeader className="bg-primary/5 p-6">
+                          <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
+                            <TrendingUp className="h-4 w-4 text-primary" />
+                            Subject Priority Matrix
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-6">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-6">
+                            {plan.subjectWeightage.map((item: any, i: number) => (
+                              <div key={i} className="space-y-2">
+                                <div className="flex items-center justify-between text-xs font-bold uppercase">
+                                  <span>{item.subject}</span>
+                                  <span className="text-primary">{item.percentage}% Effort</span>
+                                </div>
+                                <Progress value={item.percentage} className="h-2 rounded-full" />
+                              </div>
+                            ))}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    )}
+
                     <div className="grid gap-6">
+                      <h3 className="px-4 text-xs font-black uppercase tracking-[0.2em] text-muted-foreground flex items-center gap-2">
+                        <CalendarIcon className="h-4 w-4" />
+                        Daily Execution Blocks
+                      </h3>
                       {plan.schedule && Array.isArray(plan.schedule) ? plan.schedule.map((day: any, i: number) => (
                         <Card key={i} className="border-none shadow-sm rounded-3xl overflow-hidden hover:shadow-md transition-all group">
                           <div className="flex flex-col md:flex-row">
@@ -274,7 +310,7 @@ export default function StudyPlannerPage() {
                   </div>
                   <div className="space-y-2">
                     <h3 className="text-2xl font-bold text-slate-400">Ready to prepare?</h3>
-                    <p className="text-sm text-muted-foreground max-w-xs mx-auto">Fill out your exam details on the left to see your AI-optimized study schedule.</p>
+                    <p className="text-sm text-muted-foreground max-w-xs mx-auto">Fill out your exam details on the left to see your AI-optimized analytic roadmap.</p>
                   </div>
                 </div>
               )}
