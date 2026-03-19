@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Navbar } from "@/components/layout/Navbar";
@@ -29,7 +28,7 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4F5FB]">
+    <div className="min-h-screen flex flex-col bg-background">
       <Navbar />
       <div className="flex-1 container mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8 h-[calc(100vh-120px)]">
         <aside className="hidden lg:block lg:col-span-3 h-full overflow-y-auto">
@@ -37,14 +36,14 @@ export default function ChatPage() {
         </aside>
         
         <main className="lg:col-span-9 grid grid-cols-1 md:grid-cols-12 gap-6 h-full">
-          <div className="md:col-span-4 bg-white rounded-[2rem] shadow-sm overflow-hidden flex flex-col">
+          <div className="md:col-span-4 bg-card rounded-[2rem] shadow-sm overflow-hidden flex flex-col border">
             <ChatSidebar 
               selectedChatId={selectedChatId} 
               onSelectChat={setSelectedChatId} 
             />
           </div>
           
-          <div className="md:col-span-8 bg-white rounded-[2rem] shadow-sm overflow-hidden">
+          <div className="md:col-span-8 bg-card rounded-[2rem] shadow-sm overflow-hidden border">
             {selectedChatId ? (
               <ChatWindow chatId={selectedChatId} />
             ) : (

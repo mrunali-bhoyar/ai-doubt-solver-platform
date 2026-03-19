@@ -85,7 +85,7 @@ export default function AIStudyBuddyPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4F5FB]">
+    <div className="min-h-screen flex flex-col bg-background">
       <Navbar />
       <div className="flex-1 container mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8 h-[calc(100vh-120px)]">
         <aside className="hidden lg:block lg:col-span-3 h-full overflow-y-auto">
@@ -93,7 +93,7 @@ export default function AIStudyBuddyPage() {
         </aside>
         
         <main className="lg:col-span-9 grid grid-cols-1 md:grid-cols-12 gap-6 h-full">
-          <div className="md:col-span-4 bg-white rounded-[2rem] shadow-sm overflow-hidden flex flex-col">
+          <div className="md:col-span-4 bg-card rounded-[2rem] shadow-sm overflow-hidden flex flex-col border">
             <div className="p-6 border-b space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-xl font-headline font-bold">Study Buddy</h2>
@@ -119,7 +119,7 @@ export default function AIStudyBuddyPage() {
                     key={chat.id}
                     onClick={() => setSelectedChatId(chat.id)}
                     className={`w-full flex items-center gap-3 p-4 rounded-2xl transition-all text-left ${
-                      selectedChatId === chat.id ? 'bg-primary text-white shadow-lg shadow-primary/20' : 'hover:bg-secondary/50'
+                      selectedChatId === chat.id ? 'bg-primary text-primary-foreground shadow-lg shadow-primary/20' : 'hover:bg-secondary/50'
                     }`}
                   >
                     <div className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${selectedChatId === chat.id ? 'bg-white/20' : 'bg-primary/10 text-primary'}`}>
@@ -127,7 +127,7 @@ export default function AIStudyBuddyPage() {
                     </div>
                     <div className="min-w-0">
                       <p className="text-sm font-bold truncate">{chat.topic || 'Tutoring Session'}</p>
-                      <p className={`text-[10px] truncate ${selectedChatId === chat.id ? 'text-white/70' : 'text-muted-foreground'}`}>
+                      <p className={`text-[10px] truncate ${selectedChatId === chat.id ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
                         {chat.lastMessage || 'Ask me anything!'}
                       </p>
                     </div>
@@ -142,7 +142,7 @@ export default function AIStudyBuddyPage() {
             </ScrollArea>
           </div>
           
-          <div className="md:col-span-8 bg-white rounded-[2rem] shadow-sm overflow-hidden relative">
+          <div className="md:col-span-8 bg-card rounded-[2rem] shadow-sm overflow-hidden relative border">
             {selectedChatId ? (
               <AIStudyBuddyWindow chatId={selectedChatId} key={selectedChatId} />
             ) : (

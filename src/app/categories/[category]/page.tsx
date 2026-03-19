@@ -35,7 +35,7 @@ export default function CategoryPage() {
   }, [rawQuestions, categoryId]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4F5FB]">
+    <div className="min-h-screen flex flex-col bg-background">
       <Navbar />
       <div className="flex-1 container mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
         <aside className="hidden lg:block lg:col-span-3">
@@ -57,7 +57,7 @@ export default function CategoryPage() {
             ) : filteredQuestions.length > 0 ? (
               filteredQuestions.map(q => <QuestionCard key={q.id} question={q} />)
             ) : (
-              <div className="text-center py-20 bg-white rounded-[2rem] border-2 border-dashed">
+              <div className="text-center py-20 bg-card rounded-[2rem] border-2 border-dashed">
                 <SearchX className="h-12 w-12 text-muted-foreground/30 mx-auto mb-4" />
                 <h3 className="text-xl font-headline font-bold">No questions found</h3>
                 <p className="text-muted-foreground">Be the first to ask a doubt in {categoryName}!</p>
