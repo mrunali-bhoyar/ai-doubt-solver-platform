@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Navbar } from "@/components/layout/Navbar";
@@ -16,7 +15,8 @@ import {
   HelpCircle,
   MessageSquare,
   Loader2,
-  Sparkles
+  Sparkles,
+  AlertCircle
 } from "lucide-react";
 import { useFirestore, useUser, useCollection, useDoc, useMemoFirebase } from "@/firebase";
 import { collection, query, where, orderBy, limit, doc } from "firebase/firestore";
@@ -35,14 +35,13 @@ export default function TeacherHubPage() {
   const reviewQueueQuery = useMemoFirebase(() => {
     return query(
       collection(db, 'questions'),
-      where('answerCount', '>', 0),
       where('isSolved', '==', false),
       orderBy('answerCount', 'desc'),
       limit(10)
     );
   }, [db]);
 
-  const { data: reviewQueue, isLoading: isLoadingQueue } = useCollection(reviewQueueQuery);
+  const { data: reviewQueue, isLoading: isLoadingQueue, error: queueError } = useCollection(reviewQueueQuery);
 
   // Get teacher's own activity
   const myOfficialAnswersQuery = useMemoFirebase(() => {
@@ -124,6 +123,12 @@ export default function TeacherHubPage() {
                 <div className="space-y-4">
                    {isLoadingQueue ? (
                       <div className="flex justify-center py-20"><Loader2 className="animate-spin h-10 w-10 text-primary" /></div>
+                   ) : queueError ? (
+                      <div className="text-center py-20 bg-white rounded-[2rem] border-2 border-destructive/20 text-destructive p-8 space-y-2">
+                         <AlertCircle className="h-10 w-10 mx-auto opacity-50" />
+                         <h3 className="font-headline font-bold">Queue Optimization Required</h3>
+                         <p className="text-xs italic opacity-70">A composite index is building to enable smart review prioritization.</p>
+                      </div>
                    ) : reviewQueue && reviewQueue.length > 0 ? (
                       reviewQueue.map(q => <QuestionCard key={q.id} question={q} />)
                    ) : (

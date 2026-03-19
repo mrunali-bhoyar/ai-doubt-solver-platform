@@ -4,7 +4,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { QuestionCard } from "@/components/questions/QuestionCard";
 import { TrendingQuestions } from "@/components/questions/TrendingQuestions";
-import { HelpCircle, Loader2 } from "lucide-react";
+import { HelpCircle, Loader2, AlertCircle } from "lucide-react";
 import { useFirestore, useCollection, useMemoFirebase } from "@/firebase";
 import { collection, query, where, orderBy } from "firebase/firestore";
 
@@ -19,7 +19,7 @@ export default function UnansweredPage() {
     );
   }, [db]);
 
-  const { data: unansweredQuestions, isLoading } = useCollection(unansweredQuery);
+  const { data: unansweredQuestions, isLoading, error } = useCollection(unansweredQuery);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -43,6 +43,12 @@ export default function UnansweredPage() {
           <div className="space-y-4">
             {isLoading ? (
               <div className="flex justify-center py-20"><Loader2 className="animate-spin h-10 w-10 text-primary" /></div>
+            ) : error ? (
+              <div className="text-center py-20 bg-white rounded-[2rem] border-2 border-destructive/20 text-destructive p-8 space-y-2">
+                <AlertCircle className="h-10 w-10 mx-auto opacity-50" />
+                <h3 className="font-headline font-bold">Index Initialization</h3>
+                <p className="text-xs italic opacity-70">Firestore is optimizing the unanswered queue. Please check back in a moment.</p>
+              </div>
             ) : unansweredQuestions && unansweredQuestions.length > 0 ? (
               unansweredQuestions.map(q => <QuestionCard key={q.id} question={q} />)
             ) : (

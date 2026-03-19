@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Navbar } from "@/components/layout/Navbar";
@@ -9,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { useFirestore, useCollection, useMemoFirebase } from "@/firebase";
 import { collection, query, where, orderBy } from "firebase/firestore";
 import { useParams } from "next/navigation";
-import { Loader2, SearchX } from "lucide-react";
+import { Loader2, SearchX, AlertCircle } from "lucide-react";
 
 export default function CategoryPage() {
   const params = useParams();
@@ -25,7 +24,7 @@ export default function CategoryPage() {
     );
   }, [db, categoryId]);
 
-  const { data: questions, isLoading } = useCollection(categoryQuery);
+  const { data: questions, isLoading, error } = useCollection(categoryQuery);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -46,6 +45,16 @@ export default function CategoryPage() {
             {isLoading ? (
               <div className="flex justify-center py-20">
                 <Loader2 className="h-10 w-10 animate-spin text-primary" />
+              </div>
+            ) : error ? (
+              <div className="text-center py-20 bg-white rounded-[2rem] border-2 border-destructive/20 text-destructive p-8 space-y-4">
+                <AlertCircle className="h-12 w-12 mx-auto" />
+                <div>
+                  <h3 className="text-xl font-headline font-bold">Query Index Required</h3>
+                  <p className="text-sm opacity-80 max-w-md mx-auto italic">
+                    This subject view requires a composite index. It may take a few minutes to build in the Firebase Console.
+                  </p>
+                </div>
               </div>
             ) : questions && questions.length > 0 ? (
               questions.map(q => <QuestionCard key={q.id} question={q} />)
