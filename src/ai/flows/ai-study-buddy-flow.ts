@@ -27,10 +27,10 @@ const AIStudyBuddyOutputSchema = z.object({
 export type AIStudyBuddyOutput = z.infer<typeof AIStudyBuddyOutputSchema>;
 
 /**
- * Robust wrapper for conversational AI Study Buddy with retry logic.
+ * Robust wrapper for conversational AI Study Buddy with retry logic and keyword fallback.
  */
 export async function aiStudyBuddyChat(input: AIStudyBuddyInput): Promise<AIStudyBuddyOutput> {
-  return withAIRetry(() => aiStudyBuddyChatFlow(input));
+  return withAIRetry(() => aiStudyBuddyChatFlow(input), input.message);
 }
 
 const aiStudyBuddyChatFlow = ai.defineFlow(
@@ -40,8 +40,6 @@ const aiStudyBuddyChatFlow = ai.defineFlow(
     outputSchema: AIStudyBuddyOutputSchema,
   },
   async input => {
-    // For conversation flows, Genkit supports passing a system instruction and history directly
-    // Using the default model configured in genkit.ts
     const response = await ai.generate({
       system: `You are "SmartBuddy", an expert personal academic tutor. 
 Your goal is to guide students through complex topics, help them solve problems, and encourage deep understanding.

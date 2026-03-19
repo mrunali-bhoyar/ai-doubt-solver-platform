@@ -24,7 +24,7 @@ export type ExamAnswerOutput = z.infer<typeof ExamAnswerOutputSchema>;
 export async function generateExamAnswer(
   input: ExamAnswerInput
 ): Promise<ExamAnswerOutput> {
-  return withAIRetry(() => generateExamAnswerFlow(input));
+  return withAIRetry(() => generateExamAnswerFlow(input), input.originalAnswer);
 }
 
 const prompt = ai.definePrompt({

@@ -25,7 +25,7 @@ export type ExplainLikeIm5Output = z.infer<typeof ExplainLikeIm5OutputSchema>;
 export async function explainLikeIm5(
   input: ExplainLikeIm5Input
 ): Promise<ExplainLikeIm5Output> {
-  return withAIRetry(() => explainLikeIm5Flow(input));
+  return withAIRetry(() => explainLikeIm5Flow(input), input.concept);
 }
 
 const prompt = ai.definePrompt({

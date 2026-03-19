@@ -33,12 +33,12 @@ export type InstantAIAnswerGenerationOutput =
   z.infer<typeof InstantAIAnswerGenerationOutputSchema>;
 
 /**
- * Robust wrapper for instant AI answer generation with retry logic and error handling.
+ * Robust wrapper for instant AI answer generation with retry logic and keyword fallback.
  */
 export async function instantAIAnswerGeneration(
   input: InstantAIAnswerGenerationInput
 ): Promise<InstantAIAnswerGenerationOutput> {
-  return withAIRetry(() => instantAIAnswerGenerationFlow(input));
+  return withAIRetry(() => instantAIAnswerGenerationFlow(input), input.questionText);
 }
 
 const instantAIAnswerGenerationPrompt = ai.definePrompt({
