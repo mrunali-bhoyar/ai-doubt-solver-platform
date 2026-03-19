@@ -34,7 +34,7 @@ interface QuizModeProps {
 
 export function QuizMode({ questionTitle, questionDescription, subject, open, onOpenChange }: QuizModeProps) {
   const [loading, setLoading] = useState(false);
-  const [quizData, setQuizData] = useState<any>(null);
+  const [quizData, setQuizData] = useState<GenerateQuizOutput | null>(null);
   const [currentStep, setCurrentStep] = useState<"start" | "playing" | "results">("start");
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
@@ -46,27 +46,35 @@ export function QuizMode({ questionTitle, questionDescription, subject, open, on
 
   const startQuiz = async () => {
     setLoading(true);
+    setQuizData(null);
     try {
       const data = await generateQuiz({ 
         title: questionTitle, 
         description: questionDescription,
         subject 
       });
-      setQuizData(data);
-      setCurrentStep("playing");
-      setCurrentIndex(0);
-      setScore(0);
-      setTimeLeft(30);
-      setAnswers([]);
+      
+      // Ensure we have valid data before starting
+      if (data && data.questions && data.questions.length > 0) {
+        setQuizData(data);
+        setCurrentStep("playing");
+        setCurrentIndex(0);
+        setScore(0);
+        setTimeLeft(30);
+        setAnswers([]);
+      } else {
+        throw new Error("Invalid quiz data");
+      }
     } catch (error) {
-      toast({ variant: "destructive", title: "Quiz Error", description: "Could not generate a quiz for this topic." });
+      toast({ variant: "destructive", title: "Quiz Error", description: "Could not generate a quiz for this topic. Please try again." });
+      setCurrentStep("start");
     } finally {
       setLoading(false);
     }
   };
 
   const handleAnswer = useCallback((index: number) => {
-    if (selectedOption !== null || !quizData || typeof quizData === 'string') return;
+    if (selectedOption !== null || !quizData) return;
     
     setSelectedOption(index);
     const question = quizData.questions[currentIndex];
@@ -83,7 +91,7 @@ export function QuizMode({ questionTitle, questionDescription, subject, open, on
   }, [currentIndex, quizData, selectedOption]);
 
   const nextQuestion = useCallback(() => {
-    if (!quizData || typeof quizData === 'string') return;
+    if (!quizData) return;
     if (currentIndex < quizData.questions.length - 1) {
       setCurrentIndex(prev => prev + 1);
       setSelectedOption(null);
@@ -145,83 +153,68 @@ export function QuizMode({ questionTitle, questionDescription, subject, open, on
 
         {currentStep === "playing" && quizData && (
           <div className="p-8 space-y-8">
-            {typeof quizData === 'string' ? (
-              <div className="py-12 text-center space-y-6">
-                <div className="bg-primary/5 p-6 rounded-full w-fit mx-auto">
-                  <Info className="h-10 w-10 text-primary/40" />
-                </div>
-                <div className="space-y-2">
-                  <h3 className="font-bold text-lg">AI Quiz Insight</h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed italic">"{quizData}"</p>
-                </div>
-                <Button onClick={() => setCurrentStep("start")} variant="outline" className="rounded-xl px-8">Go Back</Button>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                <span className="text-primary">Question {currentIndex + 1}</span>
+                <span>/</span>
+                <span>{quizData.questions.length}</span>
               </div>
-            ) : (
-              <>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                    <span className="text-primary">Question {currentIndex + 1}</span>
-                    <span>/</span>
-                    <span>{quizData.questions.length}</span>
-                  </div>
-                  <div className={`flex items-center gap-2 font-mono font-bold ${timeLeft < 10 ? 'text-destructive animate-pulse' : 'text-primary'}`}>
-                    <Timer className="h-4 w-4" />
-                    {timeLeft}s
-                  </div>
+              <div className={`flex items-center gap-2 font-mono font-bold ${timeLeft < 10 ? 'text-destructive animate-pulse' : 'text-primary'}`}>
+                <Timer className="h-4 w-4" />
+                {timeLeft}s
+              </div>
+            </div>
+
+            <Progress value={((currentIndex) / quizData.questions.length) * 100} className="h-2" />
+
+            <div className="space-y-6">
+              <h3 className="text-xl font-headline font-bold leading-tight">
+                {quizData.questions[currentIndex].question}
+              </h3>
+
+              <div className="grid gap-3">
+                {quizData.questions[currentIndex].options.map((option: string, idx: number) => {
+                  const isCorrect = idx === quizData.questions[currentIndex].correctIndex;
+                  const isSelected = idx === selectedOption;
+                  const showCorrect = selectedOption !== null && isCorrect;
+                  const showWrong = isSelected && !isCorrect;
+
+                  return (
+                    <button
+                      key={idx}
+                      disabled={selectedOption !== null}
+                      onClick={() => handleAnswer(idx)}
+                      className={`w-full p-4 rounded-2xl text-left font-medium transition-all border-2 flex items-center justify-between group
+                        ${selectedOption === null ? 'hover:border-primary/50 hover:bg-primary/5 border-border' : 'cursor-default'}
+                        ${showCorrect ? 'bg-green-50 border-green-500 text-green-700' : ''}
+                        ${showWrong ? 'bg-destructive/5 border-destructive text-destructive' : ''}
+                        ${selectedOption !== null && !showCorrect && !showWrong ? 'opacity-50 border-border' : ''}
+                      `}
+                    >
+                      <span>{option}</span>
+                      {showCorrect && <CheckCircle2 className="h-5 w-5 text-green-500" />}
+                      {showWrong && <XCircle className="h-5 w-5 text-destructive" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {selectedOption !== null && (
+              <div className="animate-in fade-in slide-in-from-top-2">
+                <div className="p-4 bg-secondary/20 rounded-2xl text-sm italic text-muted-foreground mb-6">
+                  {quizData.questions[currentIndex].explanation}
                 </div>
-
-                <Progress value={((currentIndex) / quizData.questions.length) * 100} className="h-2" />
-
-                <div className="space-y-6">
-                  <h3 className="text-xl font-headline font-bold leading-tight">
-                    {quizData.questions[currentIndex].question}
-                  </h3>
-
-                  <div className="grid gap-3">
-                    {quizData.questions[currentIndex].options.map((option: string, idx: number) => {
-                      const isCorrect = idx === quizData.questions[currentIndex].correctIndex;
-                      const isSelected = idx === selectedOption;
-                      const showCorrect = selectedOption !== null && isCorrect;
-                      const showWrong = isSelected && !isCorrect;
-
-                      return (
-                        <button
-                          key={idx}
-                          disabled={selectedOption !== null}
-                          onClick={() => handleAnswer(idx)}
-                          className={`w-full p-4 rounded-2xl text-left font-medium transition-all border-2 flex items-center justify-between group
-                            ${selectedOption === null ? 'hover:border-primary/50 hover:bg-primary/5 border-border' : 'cursor-default'}
-                            ${showCorrect ? 'bg-green-50 border-green-500 text-green-700' : ''}
-                            ${showWrong ? 'bg-destructive/5 border-destructive text-destructive' : ''}
-                            ${selectedOption !== null && !showCorrect && !showWrong ? 'opacity-50 border-border' : ''}
-                          `}
-                        >
-                          <span>{option}</span>
-                          {showCorrect && <CheckCircle2 className="h-5 w-5 text-green-500" />}
-                          {showWrong && <XCircle className="h-5 w-5 text-destructive" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {selectedOption !== null && (
-                  <div className="animate-in fade-in slide-in-from-top-2">
-                    <div className="p-4 bg-secondary/20 rounded-2xl text-sm italic text-muted-foreground mb-6">
-                      {quizData.questions[currentIndex].explanation}
-                    </div>
-                    <Button onClick={nextQuestion} className="w-full h-12 rounded-xl font-bold gap-2">
-                      {currentIndex === quizData.questions.length - 1 ? "View Results" : "Next Question"}
-                      <ArrowRight className="h-4 w-4" />
-                    </Button>
-                  </div>
-                )}
-              </>
+                <Button onClick={nextQuestion} className="w-full h-12 rounded-xl font-bold gap-2">
+                  {currentIndex === quizData.questions.length - 1 ? "View Results" : "Next Question"}
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </div>
             )}
           </div>
         )}
 
-        {currentStep === "results" && quizData && typeof quizData !== 'string' && (
+        {currentStep === "results" && quizData && (
           <div className="p-8 text-center space-y-8">
             <div className="space-y-4">
               <div className="bg-yellow-500/10 w-24 h-24 rounded-full flex items-center justify-center mx-auto border-4 border-yellow-500/20">
