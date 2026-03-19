@@ -43,7 +43,7 @@ export default function StudyPlannerPage() {
   const [subjects, setSubjects] = useState<string[]>([]);
   const [currentSubject, setCurrentSubject] = useState("");
   const [loading, setLoading] = useState(false);
-  const [plan, setPlan] = useState<any>(null);
+  const [plan, setPlan] = useState<StudyPlanOutput | null>(null);
 
   const handleAddSubject = (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,9 +71,9 @@ export default function StudyPlannerPage() {
         userName: user?.displayName || "Student"
       });
       setPlan(result);
-      toast({ title: "Roadmap Built", description: "AI has generated your analytic study roadmap." });
+      toast({ title: "Roadmap Built", description: "Your analytic study roadmap is ready!" });
     } catch (error) {
-      toast({ variant: "destructive", title: "Generation Failed", description: "AI counselor is currently busy." });
+      toast({ variant: "destructive", title: "Generation Failed", description: "Could not build plan at this time." });
     } finally {
       setLoading(false);
     }
@@ -93,31 +93,31 @@ export default function StudyPlannerPage() {
              <div className="relative z-10 space-y-4">
                 <div className="flex items-center gap-2 bg-white/20 backdrop-blur-md w-fit px-3 py-1 rounded-full border border-white/20">
                    <Sparkles className="h-4 w-4" />
-                   <span className="text-[10px] font-bold uppercase tracking-widest">Powered by SmartDoubt AI</span>
+                   <span className="text-[10px] font-bold uppercase tracking-widest">Analytic Intelligence Active</span>
                 </div>
-                <h1 className="text-4xl font-headline font-bold">Analytic Study Roadmap</h1>
+                <h1 className="text-4xl font-headline font-bold">Smart Study Planner</h1>
                 <p className="text-indigo-100 max-w-lg">
-                  Get a data-driven preparation schedule. We calculate subject weightage and daily blocks to ensure you master your weak areas before the exam.
+                  Generate a structured preparation schedule. We calculate subject priority and daily blocks based on your exam deadline.
                 </p>
              </div>
           </div>
 
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
             <div className="xl:col-span-1 space-y-6">
-              <Card className="border-none shadow-sm rounded-3xl overflow-hidden">
+              <Card className="border-none shadow-sm rounded-3xl overflow-hidden bg-white">
                 <CardHeader className="bg-secondary/20 border-b">
                   <CardTitle className="text-lg">Set Plan Parameters</CardTitle>
                   <CardDescription>Configure your exam targets</CardDescription>
                 </CardHeader>
                 <CardContent className="p-6 space-y-6">
                   <div className="space-y-2">
-                    <Label>Exam Date</Label>
+                    <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Exam Date</Label>
                     <Popover>
                       <PopoverTrigger asChild>
                         <Button
                           variant={"outline"}
                           className={cn(
-                            "w-full h-12 justify-start text-left font-normal rounded-xl",
+                            "w-full h-12 justify-start text-left font-normal rounded-xl border-2",
                             !date && "text-muted-foreground"
                           )}
                         >
@@ -138,13 +138,13 @@ export default function StudyPlannerPage() {
                   </div>
 
                   <div className="space-y-4">
-                    <Label>Weak Subjects</Label>
+                    <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Weak Subjects</Label>
                     <form onSubmit={handleAddSubject} className="flex gap-2">
                       <Input 
                         placeholder="e.g. Quantum Physics" 
                         value={currentSubject}
                         onChange={(e) => setCurrentSubject(e.target.value)}
-                        className="rounded-xl h-12"
+                        className="rounded-xl h-12 border-2"
                       />
                       <Button type="submit" size="icon" className="h-12 w-12 rounded-xl shrink-0">
                         <ArrowRight className="h-4 w-4" />
@@ -152,7 +152,7 @@ export default function StudyPlannerPage() {
                     </form>
                     <div className="flex flex-wrap gap-2">
                       {subjects.map((s, i) => (
-                        <Badge key={i} variant="secondary" className="rounded-full px-3 py-1.5 flex items-center gap-2 group">
+                        <Badge key={i} variant="secondary" className="rounded-full px-3 py-1.5 flex items-center gap-2 group bg-primary/5 text-primary border-primary/10">
                           {s}
                           <button onClick={() => removeSubject(i)} className="text-muted-foreground hover:text-destructive transition-colors">
                             <X className="h-3 w-3" />
@@ -186,131 +186,118 @@ export default function StudyPlannerPage() {
                   </div>
                   <div className="space-y-2">
                     <h3 className="text-xl font-bold">Analyzing Subject Weightage...</h3>
-                    <p className="text-sm text-muted-foreground max-w-xs">AI is calculating time blocks and priority scores based on your exam date.</p>
+                    <p className="text-sm text-muted-foreground max-w-xs">AI is calculating time blocks and priority scores based on your deadline.</p>
                   </div>
                 </div>
               ) : plan ? (
-                typeof plan === 'string' ? (
-                  <div className="h-[400px] flex flex-col items-center justify-center text-center space-y-6 bg-white rounded-[2.5rem] border-2 border-dashed p-12 animate-in fade-in slide-in-from-bottom-2">
-                    <div className="bg-primary/5 p-6 rounded-full">
-                      <Target className="h-12 w-12 text-primary/40" />
-                    </div>
-                    <div className="space-y-2">
-                      <h3 className="text-xl font-bold">Academic Insight</h3>
-                      <p className="text-sm text-muted-foreground leading-relaxed italic max-w-md mx-auto">"{plan}"</p>
+                <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 px-4">
+                    <div className="space-y-1">
+                      <h2 className="text-2xl font-headline font-bold">{plan.planTitle}</h2>
+                      <div className="flex items-center gap-4">
+                        <p className="text-sm text-muted-foreground font-bold uppercase tracking-widest flex items-center gap-2">
+                          <Clock className="h-4 w-4 text-primary" />
+                          {plan.daysRemaining} Days Target
+                        </p>
+                        <Badge className="bg-green-500 text-white border-none rounded-lg text-[9px] font-black uppercase">Optimized</Badge>
+                      </div>
                     </div>
                     <Button variant="outline" onClick={() => setPlan(null)} className="rounded-xl font-bold gap-2">
                       <RotateCcw className="h-4 w-4" />
-                      Try Building Plan Again
+                      Reset Parameters
                     </Button>
                   </div>
-                ) : (
-                  <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-                    <div className="flex items-center justify-between px-4">
-                      <div className="space-y-1">
-                        <h2 className="text-2xl font-headline font-bold">{plan.planTitle || 'Your Analytic Roadmap'}</h2>
-                        <div className="flex items-center gap-4">
-                          <p className="text-sm text-muted-foreground font-bold uppercase tracking-widest flex items-center gap-2">
-                            <Clock className="h-4 w-4 text-primary" />
-                            {plan.daysRemaining} Days Remaining
-                          </p>
-                          <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">AI Optimized</Badge>
-                        </div>
-                      </div>
-                      <Button variant="outline" className="rounded-xl font-bold hidden sm:flex" onClick={() => window.print()}>Export Plan</Button>
-                    </div>
 
-                    {/* Analytics Section */}
-                    {plan.subjectWeightage && (
-                      <Card className="border-none shadow-xl rounded-[2rem] overflow-hidden bg-white">
-                        <CardHeader className="bg-primary/5 p-6">
-                          <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
-                            <TrendingUp className="h-4 w-4 text-primary" />
-                            Subject Priority Matrix
-                          </CardTitle>
-                        </CardHeader>
-                        <CardContent className="p-6">
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-6">
-                            {plan.subjectWeightage.map((item: any, i: number) => (
-                              <div key={i} className="space-y-2">
-                                <div className="flex items-center justify-between text-xs font-bold uppercase">
-                                  <span>{item.subject}</span>
-                                  <span className="text-primary">{item.percentage}% Effort</span>
-                                </div>
-                                <Progress value={item.percentage} className="h-2 rounded-full" />
+                  {/* Priority Matrix */}
+                  {plan.subjectWeightage && Array.isArray(plan.subjectWeightage) && (
+                    <Card className="border-none shadow-xl rounded-[2rem] overflow-hidden bg-white">
+                      <CardHeader className="bg-primary/5 p-6 border-b">
+                        <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
+                          <TrendingUp className="h-4 w-4 text-primary" />
+                          Subject Priority Matrix
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="p-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-6">
+                          {plan.subjectWeightage.map((item, i) => (
+                            <div key={i} className="space-y-2">
+                              <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider">
+                                <span>{item.subject}</span>
+                                <span className="text-primary">{item.percentage}% Effort</span>
                               </div>
-                            ))}
-                          </div>
-                        </CardContent>
-                      </Card>
-                    )}
-
-                    <div className="grid gap-6">
-                      <h3 className="px-4 text-xs font-black uppercase tracking-[0.2em] text-muted-foreground flex items-center gap-2">
-                        <CalendarIcon className="h-4 w-4" />
-                        Daily Execution Blocks
-                      </h3>
-                      {plan.schedule && Array.isArray(plan.schedule) ? plan.schedule.map((day: any, i: number) => (
-                        <Card key={i} className="border-none shadow-sm rounded-3xl overflow-hidden hover:shadow-md transition-all group">
-                          <div className="flex flex-col md:flex-row">
-                            <div className="w-full md:w-40 bg-secondary/30 p-6 flex flex-col items-center justify-center border-r">
-                              <span className="text-xs font-black uppercase tracking-widest text-muted-foreground">{day.day}</span>
-                              <div className="h-12 w-12 bg-white rounded-2xl flex items-center justify-center shadow-sm mt-2 group-hover:scale-110 transition-transform">
-                                <BookOpen className="h-6 w-6 text-primary" />
-                              </div>
-                            </div>
-                            <CardContent className="p-6 flex-1 space-y-4">
-                              <div className="flex flex-wrap items-center justify-between gap-4">
-                                <h4 className="text-xl font-bold text-slate-800">{day.focus}</h4>
-                                <Badge className="bg-primary/10 text-primary border-none rounded-lg px-3 py-1 font-bold">
-                                  {day.duration}
-                                </Badge>
-                              </div>
-                              <ul className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                {day.tasks && day.tasks.map((task: string, j: number) => (
-                                  <li key={j} className="flex items-start gap-2 text-sm text-slate-600">
-                                    <CheckCircle2 className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
-                                    {task}
-                                  </li>
-                                ))}
-                              </ul>
-                            </CardContent>
-                          </div>
-                        </Card>
-                      )) : (
-                        <div className="p-8 text-center bg-secondary/5 rounded-3xl border-2 border-dashed">
-                          <p className="text-sm text-muted-foreground">The AI provided an insight instead of a schedule. Please rephrase your subjects for a detailed plan.</p>
-                        </div>
-                      )}
-                    </div>
-
-                    {plan.expertTips && Array.isArray(plan.expertTips) && plan.expertTips.length > 0 && (
-                      <div className="bg-accent/5 border border-accent/10 rounded-[2rem] p-8 space-y-4">
-                        <div className="flex items-center gap-3">
-                          <div className="bg-accent/10 p-2 rounded-xl">
-                            <Lightbulb className="h-6 w-6 text-accent" />
-                          </div>
-                          <h3 className="text-lg font-bold text-accent">Expert Preparation Tips</h3>
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                          {plan.expertTips.map((tip: string, i: number) => (
-                            <div key={i} className="p-4 bg-white/50 rounded-2xl border border-white">
-                              <p className="text-xs font-medium text-slate-700 leading-relaxed italic">"{tip}"</p>
+                              <Progress value={item.percentage} className="h-2 rounded-full" />
                             </div>
                           ))}
                         </div>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  <div className="grid gap-6">
+                    <h3 className="px-4 text-xs font-black uppercase tracking-[0.2em] text-muted-foreground flex items-center gap-2">
+                      <CalendarIcon className="h-4 w-4" />
+                      Daily Roadmap
+                    </h3>
+                    {plan.schedule && Array.isArray(plan.schedule) ? plan.schedule.map((day, i) => (
+                      <Card key={i} className="border-none shadow-sm rounded-3xl overflow-hidden hover:shadow-md transition-all group bg-white">
+                        <div className="flex flex-col md:flex-row">
+                          <div className="w-full md:w-40 bg-secondary/20 p-6 flex flex-col items-center justify-center border-r border-border/50">
+                            <span className="text-xs font-black uppercase tracking-widest text-muted-foreground">{day.day}</span>
+                            <div className="h-12 w-12 bg-white rounded-2xl flex items-center justify-center shadow-sm mt-2 group-hover:scale-110 transition-transform">
+                              <BookOpen className="h-6 w-6 text-primary" />
+                            </div>
+                          </div>
+                          <CardContent className="p-6 flex-1 space-y-4">
+                            <div className="flex flex-wrap items-center justify-between gap-4">
+                              <h4 className="text-xl font-bold text-slate-800">{day.focus}</h4>
+                              <Badge className="bg-primary/10 text-primary border-none rounded-lg px-3 py-1 font-bold">
+                                {day.duration}
+                              </Badge>
+                            </div>
+                            <ul className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              {day.tasks && day.tasks.map((task, j) => (
+                                <li key={j} className="flex items-start gap-2 text-sm text-slate-600">
+                                  <CheckCircle2 className="h-4 w-4 text-green-500 shrink-0 mt-0.5" />
+                                  {task}
+                                </li>
+                              ))}
+                            </ul>
+                          </CardContent>
+                        </div>
+                      </Card>
+                    )) : (
+                      <div className="p-12 text-center bg-white rounded-[2.5rem] border-2 border-dashed">
+                        <p className="text-sm text-muted-foreground">Generating roadmap blocks...</p>
                       </div>
                     )}
                   </div>
-                )
+
+                  {plan.expertTips && Array.isArray(plan.expertTips) && (
+                    <div className="bg-accent/5 border border-accent/10 rounded-[2rem] p-8 space-y-4">
+                      <div className="flex items-center gap-3">
+                        <div className="bg-accent/10 p-2 rounded-xl">
+                          <Lightbulb className="h-6 w-6 text-accent" />
+                        </div>
+                        <h3 className="text-lg font-bold text-accent">Expert Guidance</h3>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        {plan.expertTips.map((tip, i) => (
+                          <div key={i} className="p-4 bg-white/50 rounded-2xl border border-white">
+                            <p className="text-xs font-medium text-slate-700 leading-relaxed italic">"{tip}"</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
               ) : (
                 <div className="h-[500px] flex flex-col items-center justify-center text-center space-y-6 bg-white rounded-[2.5rem] border-2 border-dashed">
                   <div className="bg-secondary/30 p-10 rounded-full">
                     <CalendarIcon className="h-16 w-16 text-muted-foreground/30" />
                   </div>
                   <div className="space-y-2">
-                    <h3 className="text-2xl font-bold text-slate-400">Ready to prepare?</h3>
-                    <p className="text-sm text-muted-foreground max-w-xs mx-auto">Fill out your exam details on the left to see your AI-optimized analytic roadmap.</p>
+                    <h3 className="text-2xl font-bold text-slate-400">Build Your Roadmap</h3>
+                    <p className="text-sm text-muted-foreground max-w-xs mx-auto">Select your exam date and weak areas to generate an AI-optimized schedule.</p>
                   </div>
                 </div>
               )}

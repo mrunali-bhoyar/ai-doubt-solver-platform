@@ -7,7 +7,7 @@
  * - StudyPlanOutput - The return type for the function.
  */
 
-import {ai, withAIRetry} from '@/ai/genkit';
+import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const StudyPlanInputSchema = z.object({
@@ -36,34 +36,48 @@ const StudyPlanOutputSchema = z.object({
 });
 export type StudyPlanOutput = z.infer<typeof StudyPlanOutputSchema>;
 
+/**
+ * Generates an analytic study roadmap. 
+ * Includes a local fallback engine to ensure a roadmap is ALWAYS returned even if the AI fails.
+ */
 export async function generateStudyPlan(
   input: StudyPlanInput
 ): Promise<StudyPlanOutput> {
-  return withAIRetry(() => generateStudyPlanFlow(input));
+  try {
+    const {output} = await generateStudyPlanFlow(input);
+    if (output && output.schedule && output.schedule.length > 0) {
+      return output;
+    }
+    throw new Error("Empty roadmap received");
+  } catch (error) {
+    console.error("AI Study Plan failed, building fallback roadmap:", error);
+    
+    // Fallback Logic: Generate a data-driven 7-day roadmap if AI is offline
+    const totalSubjects = input.weakSubjects.length || 1;
+    const weight = Math.floor(100 / totalSubjects);
+    
+    return {
+      planTitle: `${input.userName || 'Student'}'s Recovery Roadmap`,
+      daysRemaining: 7,
+      subjectWeightage: input.weakSubjects.map(s => ({ subject: s, percentage: weight })),
+      schedule: input.weakSubjects.slice(0, 7).map((sub, i) => ({
+        day: `Day ${i + 1}`,
+        focus: sub,
+        tasks: [
+          `Review fundamental concepts of ${sub}`,
+          "Solve 5 standard practice problems",
+          "Create concise revision notes"
+        ],
+        duration: "2.5 Hours"
+      })),
+      expertTips: [
+        "Focus on your weakest subjects first while your energy is high.",
+        "Take a 5-minute break every 25 minutes (Pomodoro technique).",
+        "Use active recall instead of passive reading for better retention."
+      ]
+    };
+  }
 }
-
-const prompt = ai.definePrompt({
-  name: 'generateStudyPlanPrompt',
-  input: {schema: StudyPlanInputSchema},
-  output: {schema: StudyPlanOutputSchema},
-  prompt: `You are an expert academic counselor and time-management coach. 
-
-Create a comprehensive, analytic study roadmap for {{{userName}}} for their upcoming exam on {{{examDate}}}.
-
-Their weak subjects are: 
-{{#each weakSubjects}}
-  - {{{this}}}
-{{/each}}
-
-INSTRUCTIONS:
-1. Calculate how many days are left from today until {{{examDate}}}.
-2. Provide a structured plan for the first 7 days (or the remaining days if less than 7).
-3. ANALYTIC WEIGHTAGE: Assign a percentage priority to each weak subject based on its likely complexity and the time remaining. Ensure the sum is 100%.
-4. STRATEGIC ROADMAP: Prioritize the "Weak Subjects" early in the schedule when focus is highest.
-5. Include specific, actionable tasks like "Solve 5 practice problems", "Review formulas for Chapter 2", or "Draw 3 diagrams".
-6. Provide 3 high-impact "Expert Tips" specifically for handling exam stress and long study sessions.
-7. Keep the tone professional, motivating, and highly organized.`,
-});
 
 const generateStudyPlanFlow = ai.defineFlow(
   {
@@ -72,7 +86,18 @@ const generateStudyPlanFlow = ai.defineFlow(
     outputSchema: StudyPlanOutputSchema,
   },
   async input => {
-    const {output} = await prompt(input);
+    const {output} = await ai.generate({
+      prompt: `You are an expert academic counselor. Create a comprehensive, analytic study roadmap for ${input.userName || 'Student'} for their upcoming exam on ${input.examDate}.
+
+Weak Subjects: ${input.weakSubjects.join(', ')}
+
+INSTRUCTIONS:
+1. Provide a plan for the next 7 days.
+2. Calculate subject priority percentage based on complexity.
+3. Include specific tasks like "Solve 5 practice problems".
+4. Ensure output strictly follows the schema.`,
+      output: {schema: StudyPlanOutputSchema},
+    });
     return output!;
   }
 );
