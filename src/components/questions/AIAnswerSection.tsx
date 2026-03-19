@@ -144,9 +144,6 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
         questionImage
       });
 
-      // Validate and Log AI response
-      console.log("AI Response:", result);
-      
       const safeAnswer = (result && typeof result === 'object' && 'answer' in result && typeof result.answer === 'string')
         ? result.answer
         : (typeof result === 'string' ? result : "⚠️ AI could not generate a response. Please try again.");
@@ -179,26 +176,60 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
     setMode(newMode);
     
     try {
-      if (newMode === "standard") {
-        setAiAnswer(originalAiAnswer);
-      } else if (newMode === "eli5") {
+      let content = originalAiAnswer;
+      if (newMode === "eli5") {
         const result = await explainLikeIm5({ concept: originalAiAnswer });
-        setAiAnswer(result.explanation);
+        content = typeof result === 'string' ? result : result.explanation;
       } else if (newMode === "exam") {
         const result = await generateExamAnswer({ originalAnswer: originalAiAnswer, subject });
-        setAiAnswer(result.examAnswer);
+        content = typeof result === 'string' ? result : result.examAnswer;
       }
+      
+      setAiAnswer(content);
       setCurrentLang("english");
     } catch (error: any) {
       toast({ 
         variant: "destructive", 
         title: "Transformation Failed", 
-        description: error.message || "Could not apply the requested explanation mode." 
+        description: "Could not apply the requested explanation mode." 
       });
       setMode("standard");
       setAiAnswer(originalAiAnswer);
     } finally {
       setGenerating(false);
+    }
+  };
+
+  const handleTranslate = async (lang: "english" | "hindi" | "marathi") => {
+    // Check originalAiAnswer because we should always translate from the root English source for quality
+    const sourceText = originalAiAnswer || aiAnswer;
+    if (!sourceText || lang === currentLang || translating) return;
+    
+    if (lang === "english") {
+      setAiAnswer(originalAiAnswer);
+      setCurrentLang("english");
+      return;
+    }
+
+    setTranslating(true);
+    try {
+      const result = await translateContent({ text: sourceText, targetLanguage: lang });
+      
+      if (result && result.translatedText) {
+        setAiAnswer(result.translatedText);
+        setCurrentLang(lang);
+        toast({ title: "Translated Successfully", description: `Viewing solution in ${lang.toUpperCase()}.` });
+      } else {
+        throw new Error("Empty translation received");
+      }
+    } catch (error: any) {
+      toast({ 
+        variant: "destructive", 
+        title: "Translation Failed",
+        description: "AI translation service is currently unavailable. Please try again later."
+      });
+    } finally {
+      setTranslating(false);
     }
   };
 
@@ -214,36 +245,11 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
     if (!aiAnswer) return;
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
-    const content = `<html><body><pre>${aiAnswer}</pre></body></html>`;
+    const content = `<html><head><title>SmartDoubt AI Solution</title></head><body><div style="font-family: sans-serif; padding: 40px; line-height: 1.6; white-space: pre-wrap;">${aiAnswer}</div></body></html>`;
     printWindow.document.write(content);
     printWindow.document.close();
+    printWindow.focus();
     printWindow.print();
-  };
-
-  const handleTranslate = async (lang: "english" | "hindi" | "marathi") => {
-    if (!aiAnswer || lang === currentLang || translating) return;
-    
-    if (lang === "english") {
-      setAiAnswer(originalAiAnswer);
-      setCurrentLang("english");
-      return;
-    }
-
-    setTranslating(true);
-    try {
-      const result = await translateContent({ text: aiAnswer, targetLanguage: lang });
-      setAiAnswer(result.translatedText);
-      setCurrentLang(lang);
-      toast({ title: "Translated Successfully", description: `Viewing solution in ${lang.toUpperCase()}.` });
-    } catch (error: any) {
-      toast({ 
-        variant: "destructive", 
-        title: "Translation Failed",
-        description: error.message || "Could not translate content at this time."
-      });
-    } finally {
-      setTranslating(false);
-    }
   };
 
   return (
@@ -265,7 +271,7 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
       )}
 
       {generating && (
-        <div className="p-16 rounded-[2.5rem] bg-white border-2 border-dashed border-primary/20 flex flex-col items-center justify-center text-center gap-6 shadow-sm">
+        <div className="p-16 rounded-[2.5rem] bg-card border-2 border-dashed border-primary/20 flex flex-col items-center justify-center text-center gap-6 shadow-sm">
           <div className="relative">
             <div className="h-20 w-20 rounded-full border-4 border-primary/10 border-t-primary animate-spin" />
             <BrainCircuit className="h-8 w-8 text-primary absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
@@ -280,7 +286,7 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
       )}
 
       {aiAnswer && !generating && (
-        <div className="rounded-[2.5rem] border-2 border-primary/10 bg-white shadow-2xl shadow-primary/5 overflow-hidden transition-all animate-in fade-in slide-in-from-bottom-4 duration-700">
+        <div className="rounded-[2.5rem] border-2 border-primary/10 bg-card shadow-2xl shadow-primary/5 overflow-hidden transition-all animate-in fade-in slide-in-from-bottom-4 duration-700">
           <div className="bg-primary p-8 flex flex-col lg:flex-row items-center justify-between gap-6">
             <div className="flex items-center gap-4 text-white">
               <div className="bg-white/20 p-3 rounded-2xl">
@@ -360,21 +366,21 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
                 <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">Translating Content...</p>
               </div>
             ) : (
-              <div className="prose prose-blue max-w-none animate-in fade-in duration-500">
-                 <div className="whitespace-pre-wrap leading-loose text-lg font-medium text-slate-700">
+              <div className="prose prose-blue dark:prose-invert max-w-none animate-in fade-in duration-500">
+                 <div className="whitespace-pre-wrap leading-loose text-lg font-medium text-slate-700 dark:text-slate-300">
                     {aiAnswer}
                  </div>
               </div>
             )}
 
-            <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-6 border-t border-slate-100">
+            <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-6 border-t border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-3">
                 <div className={`p-2 rounded-xl ${mode === 'exam' ? 'bg-amber-100 text-amber-600' : mode === 'eli5' ? 'bg-blue-100 text-blue-600' : 'bg-primary/10 text-primary'}`}>
                   {mode === 'exam' ? <GraduationCap className="h-5 w-5" /> : mode === 'eli5' ? <BookOpen className="h-5 w-5" /> : <Zap className="h-5 w-5" />}
                 </div>
                 <div className="space-y-0.5">
                   <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground leading-none">Current Explanation Style</p>
-                  <p className="text-sm font-bold text-slate-800">
+                  <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
                     {mode === 'standard' ? 'Standard Academic Breakdown' : mode === 'eli5' ? 'Simplified Analogy Mode' : 'High-Scoring Exam Structure'}
                   </p>
                 </div>
@@ -382,14 +388,14 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
               
               <div className="flex items-center gap-3 bg-secondary/30 px-6 py-3 rounded-2xl border border-border">
                  <Award className="h-5 w-5 text-accent" />
-                 <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest">
+                 <span className="text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest">
                    Study-Ready Mode Active
                  </span>
               </div>
             </div>
           </div>
           
-          <div className="bg-slate-50 px-8 py-4 flex items-center justify-between text-[10px] text-slate-400 font-bold uppercase tracking-widest border-t">
+          <div className="bg-slate-50 dark:bg-slate-900/50 px-8 py-4 flex items-center justify-between text-[10px] text-slate-400 font-bold uppercase tracking-widest border-t">
              <span>Response ID: SD_{mode.toUpperCase()}_{questionId.slice(-4)}</span>
              <span className="flex items-center gap-2">
                <Sparkles className="h-3 w-3 text-primary" /> 
