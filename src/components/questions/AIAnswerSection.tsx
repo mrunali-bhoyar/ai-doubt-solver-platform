@@ -323,7 +323,7 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
                 onClick={() => handleModeChange("exam")}
                 className={`rounded-xl h-10 px-4 text-[10px] font-black uppercase transition-all ${mode === 'exam' ? 'bg-white text-primary shadow-sm' : 'text-white hover:bg-white/10'}`}
               >
-                <Memory className="h-3.5 w-3.5 mr-1.5" />
+                <GraduationCap className="h-3.5 w-3.5 mr-1.5" />
                 Exam Ready
               </Button>
             </div>
@@ -370,7 +370,7 @@ export function AIAnswerSection({ questionId, questionText, questionOwnerId, sub
             <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-6 border-t border-slate-100">
               <div className="flex items-center gap-3">
                 <div className={`p-2 rounded-xl ${mode === 'exam' ? 'bg-amber-100 text-amber-600' : mode === 'eli5' ? 'bg-blue-100 text-blue-600' : 'bg-primary/10 text-primary'}`}>
-                  {mode === 'exam' ? <Memory className="h-5 w-5" /> : mode === 'eli5' ? <BookOpen className="h-5 w-5" /> : <Zap className="h-5 w-5" />}
+                  {mode === 'exam' ? <GraduationCap className="h-5 w-5" /> : mode === 'eli5' ? <BookOpen className="h-5 w-5" /> : <Zap className="h-5 w-5" />}
                 </div>
                 <div className="space-y-0.5">
                   <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground leading-none">Current Explanation Style</p>
