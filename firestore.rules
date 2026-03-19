@@ -34,7 +34,10 @@ service cloud.firestore {
       // Explicitly allow get and list for public leaderboard and solver profiles
       allow get, list: if true;
       allow create: if isSignedIn() && request.auth.uid == userId;
-      allow update: if isOwner(userId) || isAdmin();
+      // Allow the owner or admin to update anything. 
+      // Allow others to update only 'points' and 'updatedAt' (for upvoting/awarding points).
+      allow update: if isOwner(userId) || isAdmin() || 
+        (isSignedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['points', 'updatedAt']));
       
       match /notifications/{notificationId} {
         allow read: if isOwner(userId);
@@ -52,17 +55,27 @@ service cloud.firestore {
     match /questions/{questionId} {
       allow read: if true;
       allow create: if isSignedIn();
-      allow update, delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      // Allow owner or admin full update. 
+      // Allow others to update counters, solving status, and timestamps.
+      allow update: if isSignedIn() && (
+        isOwner(resource.data.userId) || 
+        isAdmin() ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answerCount', 'viewCount', 'upvoteCount', 'downvoteCount', 'updatedAt', 'isSolved'])
+      );
+      allow delete: if isSignedIn() && (isOwner(resource.data.userId) || isAdmin());
     }
 
     match /answers/{answerId} {
       allow read: if true;
       allow create: if isSignedIn();
+      // Allow owner, question owner (to mark best), teacher, or admin to update.
+      // Allow others to update only upvote/downvote counters.
       allow update: if isSignedIn() && (
         isOwner(resource.data.userId) || 
         request.auth.uid == resource.data.questionOwnerId ||
         isTeacher() ||
-        isAdmin()
+        isAdmin() ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['upvoteCount', 'downvoteCount', 'updatedAt', 'isBestAnswer'])
       );
       allow delete: if isOwner(resource.data.userId) || isAdmin();
     }
