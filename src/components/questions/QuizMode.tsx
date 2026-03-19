@@ -115,6 +115,13 @@ export function QuizMode({ questionTitle, questionDescription, subject, open, on
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[600px] rounded-[2rem] overflow-hidden p-0 border-none shadow-2xl">
+        <DialogHeader className="sr-only">
+          <DialogTitle>Practice Quiz: {questionTitle}</DialogTitle>
+          <DialogDescription>
+            Testing understanding of the academic doubt through AI-generated multiple choice questions.
+          </DialogDescription>
+        </DialogHeader>
+
         {currentStep === "start" && (
           <div className="p-12 text-center space-y-8 bg-gradient-to-b from-primary/5 to-background">
             <div className="bg-primary/10 w-20 h-20 rounded-3xl flex items-center justify-center mx-auto">
