@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Navbar } from "@/components/layout/Navbar";
@@ -27,7 +26,8 @@ import {
   Target,
   Lightbulb,
   Flame,
-  Zap
+  Zap,
+  Info
 } from "lucide-react";
 import { useMemo, useState, useEffect } from "react";
 import { generateLearningSuggestions, type LearningSuggestionsOutput } from "@/ai/flows/generate-learning-suggestions-flow";
@@ -35,7 +35,7 @@ import { generateLearningSuggestions, type LearningSuggestionsOutput } from "@/a
 export default function ProfilePage() {
   const { user, isUserLoading } = useUser();
   const db = useFirestore();
-  const [learningInsights, setLearningInsights] = useState<LearningSuggestionsOutput | null>(null);
+  const [learningInsights, setLearningInsights] = useState<any>(null);
   const [loadingInsights, setLoadingInsights] = useState(false);
 
   const userDocRef = useMemoFirebase(() => user ? doc(db, 'users', user.uid) : null, [db, user]);
@@ -223,47 +223,59 @@ export default function ProfilePage() {
                       <p className="text-sm font-medium text-muted-foreground">AI is analyzing your academic performance...</p>
                     </div>
                   ) : learningInsights ? (
-                    <div className="space-y-8 animate-in fade-in duration-700">
-                      <div className="bg-accent/5 p-6 rounded-3xl border border-accent/10 flex gap-4 items-start">
-                        <div className="bg-accent/10 p-3 rounded-2xl">
-                          <Lightbulb className="h-6 w-6 text-accent" />
+                    typeof learningInsights === 'string' ? (
+                      <div className="bg-primary/5 p-8 rounded-[2rem] border-2 border-dashed border-primary/10 flex gap-6 items-center animate-in fade-in">
+                        <div className="bg-primary/10 p-4 rounded-2xl shrink-0">
+                          <Info className="h-8 w-8 text-primary" />
                         </div>
                         <div className="space-y-1">
-                          <h4 className="font-bold text-accent">Recommended Focus: {learningInsights.focusArea}</h4>
-                          <p className="text-sm text-slate-600 italic">"{learningInsights.motivationMessage}"</p>
+                          <h4 className="font-bold text-primary">Academic Guidance</h4>
+                          <p className="text-sm text-slate-600 leading-relaxed italic">"{learningInsights}"</p>
                         </div>
                       </div>
+                    ) : (
+                      <div className="space-y-8 animate-in fade-in duration-700">
+                        <div className="bg-accent/5 p-6 rounded-3xl border border-accent/10 flex gap-4 items-start">
+                          <div className="bg-accent/10 p-3 rounded-2xl">
+                            <Lightbulb className="h-6 w-6 text-accent" />
+                          </div>
+                          <div className="space-y-1">
+                            <h4 className="font-bold text-accent">Recommended Focus: {learningInsights.focusArea}</h4>
+                            <p className="text-sm text-slate-600 italic">"{learningInsights.motivationMessage}"</p>
+                          </div>
+                        </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div className="space-y-4">
-                          <h5 className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-                            <TrendingUp className="h-3 w-3" />
-                            Actionable Suggestions
-                          </h5>
-                          <div className="space-y-3">
-                            {learningInsights.suggestions.map((s, i) => (
-                              <div key={i} className="flex gap-3 text-sm p-3 bg-secondary/10 rounded-xl">
-                                <CheckCircle2 className="h-4 w-4 text-green-600 shrink-0 mt-0.5" />
-                                <span className="font-medium text-slate-700">{s}</span>
-                              </div>
-                            ))}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          <div className="space-y-4">
+                            <h5 className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                              <TrendingUp className="h-3 w-3" />
+                              Actionable Suggestions
+                            </h5>
+                            <div className="space-y-3">
+                              {learningInsights.suggestions && learningInsights.suggestions.map((s: string, i: number) => (
+                                <div key={i} className="flex gap-3 text-sm p-3 bg-secondary/10 rounded-xl">
+                                  <CheckCircle2 className="h-4 w-4 text-green-600 shrink-0 mt-0.5" />
+                                  <span className="font-medium text-slate-700">{s}</span>
+                                </div>
+                              ))}
+                            </div>
                           </div>
-                        </div>
-                        <div className="space-y-4">
-                          <h5 className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-                            <Star className="h-3 w-3" />
-                            Core Strengths
-                          </h5>
-                          <div className="flex flex-wrap gap-2">
-                            {learningInsights.strengths.map((strength, i) => (
-                              <Badge key={i} className="bg-primary/10 text-primary hover:bg-primary/20 px-4 py-1.5 rounded-full text-xs border-none font-bold">
-                                {strength}
-                              </Badge>
-                            ))}
+                          <div className="space-y-4">
+                            <h5 className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                              <Star className="h-3 w-3" />
+                              Core Strengths
+                            </h5>
+                            <div className="flex flex-wrap gap-2">
+                              {learningInsights.strengths && learningInsights.strengths.map((strength: string, i: number) => (
+                                <Badge key={i} className="bg-primary/10 text-primary hover:bg-primary/20 px-4 py-1.5 rounded-full text-xs border-none font-bold">
+                                  {strength}
+                                </Badge>
+                              ))}
+                            </div>
                           </div>
                         </div>
                       </div>
-                    </div>
+                    )
                   ) : (
                     <div className="py-12 text-center border-2 border-dashed rounded-3xl space-y-4">
                       <Target className="h-12 w-12 text-muted-foreground/20 mx-auto" />
