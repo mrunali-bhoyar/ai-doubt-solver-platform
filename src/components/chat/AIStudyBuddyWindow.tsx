@@ -62,8 +62,8 @@ export function AIStudyBuddyWindow({ chatId }: AIStudyBuddyWindowProps) {
     };
 
     try {
-      // 1. Save student message
-      await addDoc(collection(db, 'ai_chats', chatId, 'messages'), studentMsgData)
+      // 1. Save student message (Non-blocking as per guidelines)
+      addDoc(collection(db, 'ai_chats', chatId, 'messages'), studentMsgData)
         .catch(async (err) => {
           errorEmitter.emit('permission-error', new FirestorePermissionError({
             path: `ai_chats/${chatId}/messages`,
@@ -73,7 +73,6 @@ export function AIStudyBuddyWindow({ chatId }: AIStudyBuddyWindowProps) {
         });
 
       // 2. Prepare history for AI (exclude current message if it appeared in messages collection via optimistic update)
-      // We filter by checking if createdAt exists, as serverTimestamp() is null in optimistic snapshots
       const history = (messages || [])
         .filter(m => m.createdAt && m.text !== studentMessage) 
         .map(m => ({
@@ -87,16 +86,24 @@ export function AIStudyBuddyWindow({ chatId }: AIStudyBuddyWindowProps) {
         message: studentMessage
       });
 
-      // 4. Save AI message
+      // 4. Validate and Log AI response
+      console.log("AI Response:", aiResult);
+      
+      // withAIRetry might return a string fallback or an object { response: string }
+      const safeText = (aiResult && typeof aiResult === 'object' && 'response' in aiResult && typeof aiResult.response === 'string')
+        ? aiResult.response
+        : (typeof aiResult === 'string' ? aiResult : "⚠️ AI could not generate a response. Please try again.");
+
+      // 5. Save AI message (Non-blocking)
       const aiMsgData = {
-        text: aiResult.response,
+        text: safeText,
         role: 'model',
         senderName: "SmartBuddy",
         senderAvatar: "https://picsum.photos/seed/ai-buddy/100/100",
         createdAt: serverTimestamp(),
       };
 
-      await addDoc(collection(db, 'ai_chats', chatId, 'messages'), aiMsgData)
+      addDoc(collection(db, 'ai_chats', chatId, 'messages'), aiMsgData)
         .catch(async (err) => {
           errorEmitter.emit('permission-error', new FirestorePermissionError({
             path: `ai_chats/${chatId}/messages`,
@@ -105,9 +112,9 @@ export function AIStudyBuddyWindow({ chatId }: AIStudyBuddyWindowProps) {
           }));
         });
 
-      // 5. Update session metadata
+      // 6. Update session metadata
       updateDoc(doc(db, 'ai_chats', chatId), {
-        lastMessage: aiResult.response.slice(0, 100),
+        lastMessage: safeText.slice(0, 100),
         updatedAt: serverTimestamp()
       }).catch(() => {});
 
