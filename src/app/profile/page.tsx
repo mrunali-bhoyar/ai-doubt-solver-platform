@@ -30,7 +30,7 @@ import {
   Info
 } from "lucide-react";
 import { useMemo, useState, useEffect } from "react";
-import { generateLearningSuggestions, type LearningSuggestionsOutput } from "@/ai/flows/generate-learning-suggestions-flow";
+import { generateLearningSuggestions } from "@/ai/flows/generate-learning-suggestions-flow";
 
 export default function ProfilePage() {
   const { user, isUserLoading } = useUser();
@@ -105,10 +105,10 @@ export default function ProfilePage() {
 
   if (!user || !profileData) {
     return (
-      <div className="min-h-screen flex flex-col">
+      <div className="min-h-screen flex flex-col bg-background">
         <Navbar />
         <div className="flex-1 flex items-center justify-center p-8">
-          <Card className="p-8 text-center space-y-4 max-w-md w-full">
+          <Card className="p-8 text-center space-y-4 max-w-md w-full bg-card">
             <h2 className="text-2xl font-bold">Access Denied</h2>
             <p className="text-muted-foreground">Please sign in to view your profile and learning dashboard.</p>
             <Button asChild className="w-full rounded-xl"><a href="/login">Sign In</a></Button>
@@ -126,10 +126,10 @@ export default function ProfilePage() {
   ];
 
   const badges = [
-    { name: "Top Contributor", icon: Trophy, color: "text-yellow-500", bg: "bg-yellow-50" },
-    { name: "AI Explorer", icon: BrainCircuit, color: "text-blue-500", bg: "bg-blue-50" },
-    { name: "Consistent Helper", icon: Star, color: "text-purple-500", bg: "bg-purple-50" },
-    { name: "Verified Solver", icon: CheckCircle2, color: "text-green-500", bg: "bg-green-50" },
+    { name: "Top Contributor", icon: Trophy, color: "text-yellow-500", bg: "bg-yellow-50 dark:bg-yellow-900/20" },
+    { name: "AI Explorer", icon: BrainCircuit, color: "text-blue-500", bg: "bg-blue-50 dark:bg-blue-900/20" },
+    { name: "Consistent Helper", icon: Star, color: "text-purple-500", bg: "bg-purple-50 dark:bg-purple-900/20" },
+    { name: "Verified Solver", icon: CheckCircle2, color: "text-green-500", bg: "bg-green-50 dark:bg-green-900/20" },
   ];
 
   const points = profileData.points || 0;
@@ -138,7 +138,7 @@ export default function ProfilePage() {
   const progress = Math.min((points / (nextLevelPoints || 1)) * 100, 100);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4F5FB]">
+    <div className="min-h-screen flex flex-col bg-background">
       <Navbar />
       <div className="flex-1 container mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
         <aside className="hidden lg:block lg:col-span-3">
@@ -147,7 +147,7 @@ export default function ProfilePage() {
         
         <main className="lg:col-span-9 space-y-8">
           {/* Hero Header */}
-          <Card className="border-none shadow-sm overflow-hidden rounded-3xl bg-white">
+          <Card className="border-none shadow-sm overflow-hidden rounded-3xl bg-card">
             <div className="h-32 bg-gradient-to-r from-primary to-accent relative">
               <Button variant="outline" size="icon" className="absolute top-4 right-4 bg-white/20 backdrop-blur-md border-white/30 text-white hover:bg-white/30 rounded-full">
                 <Settings className="h-4 w-4" />
@@ -156,7 +156,7 @@ export default function ProfilePage() {
             <CardContent className="px-8 pb-8 -mt-12 relative">
               <div className="flex flex-col md:flex-row gap-6 items-end justify-between">
                 <div className="flex flex-col md:flex-row gap-6 items-end">
-                  <Avatar className="h-24 w-24 border-4 border-white shadow-xl">
+                  <Avatar className="h-24 w-24 border-4 border-card shadow-xl">
                     <AvatarImage src={profileData.photoURL || ''} />
                     <AvatarFallback>{profileData.name?.[0]}</AvatarFallback>
                   </Avatar>
@@ -190,7 +190,7 @@ export default function ProfilePage() {
               <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mt-12">
                 {userStats.map((stat) => (
                   <div key={stat.label} className="bg-secondary/20 p-4 rounded-2xl space-y-2 border border-border/50 transition-transform hover:scale-[1.02]">
-                    <div className="p-2 bg-white rounded-xl w-fit shadow-sm">
+                    <div className="p-2 bg-card rounded-xl w-fit shadow-sm">
                       <stat.icon className="h-5 w-5 text-primary" />
                     </div>
                     <div>
@@ -206,7 +206,7 @@ export default function ProfilePage() {
           {/* Learning Insights Dashboard */}
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
             <div className="xl:col-span-2 space-y-8">
-              <Card className="border-none shadow-xl rounded-[2.5rem] overflow-hidden bg-white">
+              <Card className="border-none shadow-xl rounded-[2.5rem] overflow-hidden bg-card">
                 <CardHeader className="bg-primary/5 p-8 border-b">
                   <div className="flex items-center justify-between">
                     <CardTitle className="text-2xl font-headline flex items-center gap-3 text-primary">
@@ -230,7 +230,7 @@ export default function ProfilePage() {
                         </div>
                         <div className="space-y-1">
                           <h4 className="font-bold text-primary">Academic Guidance</h4>
-                          <p className="text-sm text-slate-600 leading-relaxed italic">"{learningInsights}"</p>
+                          <p className="text-sm text-muted-foreground leading-relaxed italic">"{learningInsights}"</p>
                         </div>
                       </div>
                     ) : (
@@ -241,7 +241,7 @@ export default function ProfilePage() {
                           </div>
                           <div className="space-y-1">
                             <h4 className="font-bold text-accent">Recommended Focus: {learningInsights.focusArea}</h4>
-                            <p className="text-sm text-slate-600 italic">"{learningInsights.motivationMessage}"</p>
+                            <p className="text-sm text-muted-foreground italic">"{learningInsights.motivationMessage}"</p>
                           </div>
                         </div>
 
@@ -255,7 +255,7 @@ export default function ProfilePage() {
                               {learningInsights.suggestions && learningInsights.suggestions.map((s: string, i: number) => (
                                 <div key={i} className="flex gap-3 text-sm p-3 bg-secondary/10 rounded-xl">
                                   <CheckCircle2 className="h-4 w-4 text-green-600 shrink-0 mt-0.5" />
-                                  <span className="font-medium text-slate-700">{s}</span>
+                                  <span className="font-medium">{s}</span>
                                 </div>
                               ))}
                             </div>
@@ -290,7 +290,7 @@ export default function ProfilePage() {
 
               {/* Subject Mastery / Activity */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <Card className="border-none shadow-sm rounded-3xl bg-white">
+                <Card className="border-none shadow-sm rounded-3xl bg-card">
                   <CardHeader>
                     <CardTitle className="text-lg font-headline">Recent Activity</CardTitle>
                   </CardHeader>
@@ -298,7 +298,7 @@ export default function ProfilePage() {
                     {myQuestions && myQuestions.length > 0 ? myQuestions.slice(0, 5).map(q => (
                       <div key={q.id} className="flex items-center justify-between p-3 bg-secondary/10 rounded-2xl hover:bg-secondary/20 transition-colors cursor-pointer">
                         <div className="flex items-center gap-3">
-                          <div className="h-8 w-8 bg-white rounded-lg flex items-center justify-center shadow-sm">
+                          <div className="h-8 w-8 bg-card rounded-lg flex items-center justify-center shadow-sm">
                             <MessageSquare className="h-4 w-4 text-primary" />
                           </div>
                           <div>
@@ -314,7 +314,7 @@ export default function ProfilePage() {
                   </CardContent>
                 </Card>
 
-                <Card className="border-none shadow-sm rounded-3xl bg-white">
+                <Card className="border-none shadow-sm rounded-3xl bg-card">
                   <CardHeader>
                     <CardTitle className="text-lg font-headline">Academic Reputation</CardTitle>
                   </CardHeader>
@@ -332,10 +332,10 @@ export default function ProfilePage() {
                     <div className="grid grid-cols-2 gap-3 pt-4">
                       {badges.slice(0, level).map((badge) => (
                         <div key={badge.name} className={`${badge.bg} p-3 rounded-xl flex items-center gap-3 border border-transparent hover:border-border transition-colors group`}>
-                          <div className={`p-2 bg-white rounded-lg shadow-sm group-hover:scale-110 transition-transform`}>
+                          <div className={`p-2 bg-card rounded-lg shadow-sm group-hover:scale-110 transition-transform`}>
                             <badge.icon className={`h-4 w-4 ${badge.color}`} />
                           </div>
-                          <span className="text-[10px] font-bold text-slate-700">{badge.name}</span>
+                          <span className="text-[10px] font-bold">{badge.name}</span>
                         </div>
                       ))}
                     </div>
@@ -369,7 +369,7 @@ export default function ProfilePage() {
                 </CardContent>
               </Card>
 
-              <Card className="border-none shadow-sm rounded-3xl bg-white">
+              <Card className="border-none shadow-sm rounded-3xl bg-card">
                 <CardHeader>
                   <CardTitle className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Expertise Areas</CardTitle>
                 </CardHeader>

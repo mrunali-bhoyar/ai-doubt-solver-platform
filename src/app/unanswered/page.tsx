@@ -30,7 +30,7 @@ export default function UnansweredPage() {
   }, [rawQuestions]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4F5FB]">
+    <div className="min-h-screen flex flex-col bg-background">
       <Navbar />
       <div className="flex-1 container mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
         <aside className="hidden lg:block lg:col-span-3">
@@ -54,7 +54,7 @@ export default function UnansweredPage() {
             ) : unansweredQuestions.length > 0 ? (
               unansweredQuestions.map(q => <QuestionCard key={q.id} question={q} />)
             ) : (
-              <div className="text-center py-20 bg-white rounded-[2.5rem] border-2 border-dashed space-y-4">
+              <div className="text-center py-20 bg-card rounded-[2.5rem] border-2 border-dashed space-y-4">
                 <SearchX className="h-12 w-12 text-muted-foreground/20 mx-auto" />
                 <div className="space-y-1">
                   <h3 className="font-bold text-lg">Hooray! No unanswered doubts.</h3>

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -122,7 +121,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#F4F5FB] p-4">
+    <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <div className="w-full max-w-md space-y-8">
         <div className="text-center space-y-2">
           <div className="flex justify-center">
@@ -134,7 +133,7 @@ export default function LoginPage() {
           <p className="text-muted-foreground">Expert solutions for every academic challenge</p>
         </div>
 
-        <Card className="border-none shadow-2xl rounded-[2.5rem] overflow-hidden">
+        <Card className="border-none shadow-2xl rounded-[2.5rem] overflow-hidden bg-card">
           <CardHeader className="space-y-1 p-8 pb-4">
             <CardTitle className="text-2xl font-headline font-bold">
               {isLogin ? 'Welcome Back' : 'Create Account'}

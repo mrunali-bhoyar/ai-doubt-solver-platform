@@ -57,17 +57,17 @@ export default function GroupDetailPage({ params }: { params: Promise<{ groupId:
     toast({ title: "Code Copied!", description: "Share this invite code with your classmates." });
   };
 
-  if (loadingGroup) return <div className="min-h-screen flex items-center justify-center"><Loader2 className="animate-spin h-10 w-10 text-primary" /></div>;
-  if (!group) return <div className="p-20 text-center">Group not found.</div>;
+  if (loadingGroup) return <div className="min-h-screen flex items-center justify-center bg-background"><Loader2 className="animate-spin h-10 w-10 text-primary" /></div>;
+  if (!group) return <div className="p-20 text-center bg-background">Group not found.</div>;
 
   const isMember = user && group.memberIds.includes(user.uid);
 
   if (!isMember) {
     return (
-      <div className="min-h-screen flex flex-col">
+      <div className="min-h-screen flex flex-col bg-background">
         <Navbar />
-        <div className="flex-1 flex items-center justify-center p-8 bg-[#F4F5FB]">
-          <Card className="max-w-md w-full p-8 text-center space-y-6 rounded-[2.5rem] border-none shadow-2xl">
+        <div className="flex-1 flex items-center justify-center p-8">
+          <Card className="max-w-md w-full p-8 text-center space-y-6 rounded-[2.5rem] border-none shadow-2xl bg-card">
             <div className="bg-destructive/10 w-16 h-16 rounded-2xl flex items-center justify-center mx-auto">
               <Lock className="h-8 w-8 text-destructive" />
             </div>
@@ -83,7 +83,7 @@ export default function GroupDetailPage({ params }: { params: Promise<{ groupId:
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4F5FB]">
+    <div className="min-h-screen flex flex-col bg-background">
       <Navbar />
       <div className="flex-1 container mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
         <aside className="hidden lg:block lg:col-span-3">
@@ -91,7 +91,7 @@ export default function GroupDetailPage({ params }: { params: Promise<{ groupId:
         </aside>
         
         <main className="lg:col-span-9 space-y-8">
-          <Card className="border-none shadow-sm rounded-[2.5rem] bg-white overflow-hidden">
+          <Card className="border-none shadow-sm rounded-[2.5rem] bg-card overflow-hidden">
              <div className="h-32 bg-gradient-to-r from-primary to-indigo-600 relative">
                 <div className="absolute top-4 left-6 flex items-center gap-2 bg-white/20 backdrop-blur-md px-3 py-1 rounded-full border border-white/20 text-white text-[10px] font-bold uppercase tracking-widest">
                    <ShieldCheck className="h-3 w-3" />
@@ -101,11 +101,11 @@ export default function GroupDetailPage({ params }: { params: Promise<{ groupId:
              <CardContent className="px-8 pb-8 -mt-12 relative">
                 <div className="flex flex-col md:flex-row items-end justify-between gap-6">
                    <div className="flex flex-col md:flex-row items-end gap-6">
-                      <div className="h-24 w-24 bg-white rounded-3xl shadow-xl flex items-center justify-center border-4 border-white">
+                      <div className="h-24 w-24 bg-card rounded-3xl shadow-xl flex items-center justify-center border-4 border-card">
                          <Users className="h-10 w-10 text-primary" />
                       </div>
                       <div className="pb-2">
-                         <h1 className="text-3xl font-headline font-bold text-slate-800">{group.name}</h1>
+                         <h1 className="text-3xl font-headline font-bold">{group.name}</h1>
                          <p className="text-sm text-muted-foreground flex items-center gap-2 mt-1">
                             {group.description || 'Exclusive academic space for verified members.'}
                          </p>
@@ -131,7 +131,7 @@ export default function GroupDetailPage({ params }: { params: Promise<{ groupId:
                      { label: "Trust Score", value: "High", icon: ShieldCheck },
                    ].map(stat => (
                       <div key={stat.label} className="bg-secondary/20 p-4 rounded-2xl border border-border/50">
-                         <div className="bg-white p-2 rounded-xl w-fit shadow-sm mb-3">
+                         <div className="bg-card p-2 rounded-xl w-fit shadow-sm mb-3">
                             <stat.icon className="h-4 w-4 text-primary" />
                          </div>
                          <p className="text-xl font-headline font-bold">{stat.value}</p>
@@ -156,7 +156,7 @@ export default function GroupDetailPage({ params }: { params: Promise<{ groupId:
                 ) : groupQuestions.length > 0 ? (
                    groupQuestions.map(q => <QuestionCard key={q.id} question={q} />)
                 ) : (
-                   <div className="text-center py-20 bg-white rounded-[2.5rem] border-2 border-dashed space-y-4">
+                   <div className="text-center py-20 bg-card rounded-[2.5rem] border-2 border-dashed space-y-4">
                       <SearchX className="h-12 w-12 text-muted-foreground/30 mx-auto" />
                       <div className="space-y-1">
                          <h3 className="font-bold text-lg">No internal doubts yet</h3>
