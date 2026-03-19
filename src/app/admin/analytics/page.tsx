@@ -95,17 +95,17 @@ export default function AdminAnalyticsPage() {
   }, [questions]);
 
   const stats = [
-    { label: "Total Users", value: users?.length || 0, icon: Users, color: "text-blue-500", bg: "bg-blue-50" },
-    { label: "Questions Asked", value: questions?.length || 0, icon: HelpCircle, color: "text-purple-500", bg: "bg-purple-50" },
-    { label: "Official Answers", value: answers?.filter(a => a.isOfficial).length || 0, icon: CheckCircle2, color: "text-green-500", bg: "bg-green-50" },
-    { label: "Active Solvers", value: users?.filter(u => u.points > 0).length || 0, icon: Activity, color: "text-orange-500", bg: "bg-orange-50" },
+    { label: "Total Users", value: users?.length || 0, icon: Users, color: "text-blue-500", bg: "bg-blue-500/10" },
+    { label: "Questions Asked", value: questions?.length || 0, icon: HelpCircle, color: "text-purple-500", bg: "bg-purple-500/10" },
+    { label: "Official Answers", value: answers?.filter(a => a.isOfficial).length || 0, icon: CheckCircle2, color: "text-green-500", bg: "bg-green-500/10" },
+    { label: "Active Solvers", value: users?.filter(u => u.points > 0).length || 0, icon: Activity, color: "text-orange-500", bg: "bg-orange-500/10" },
   ];
 
   const COLORS = ['#3333CC', '#4D8EFF', '#818CF8', '#C7D2FE', '#6366F1'];
 
   if (isUserLoading || isProfileLoading || (user && profileData?.role === 'admin' && (loadingUsers || loadingQuestions))) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center bg-background">
         <Loader2 className="animate-spin h-10 w-10 text-primary" />
       </div>
     );
@@ -116,7 +116,7 @@ export default function AdminAnalyticsPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4F5FB]">
+    <div className="min-h-screen flex flex-col bg-background">
       <Navbar />
       <div className="flex-1 container mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
         <aside className="hidden lg:block lg:col-span-3">
@@ -132,7 +132,7 @@ export default function AdminAnalyticsPage() {
               </h1>
               <p className="text-muted-foreground font-medium">Platform-wide activity and growth metrics.</p>
             </div>
-            <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-2xl shadow-sm border">
+            <div className="flex items-center gap-2 bg-card px-4 py-2 rounded-2xl shadow-sm border">
               <Calendar className="h-4 w-4 text-muted-foreground" />
               <span className="text-sm font-bold">{format(new Date(), "MMMM yyyy")}</span>
             </div>
@@ -140,7 +140,7 @@ export default function AdminAnalyticsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {stats.map((stat) => (
-              <Card key={stat.label} className="border-none shadow-sm rounded-3xl bg-white overflow-hidden group hover:scale-[1.02] transition-transform">
+              <Card key={stat.label} className="border-none shadow-sm rounded-3xl bg-card overflow-hidden group hover:scale-[1.02] transition-transform">
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between mb-4">
                     <div className={`p-3 rounded-2xl ${stat.bg}`}>
@@ -158,7 +158,7 @@ export default function AdminAnalyticsPage() {
           </div>
 
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
-            <Card className="border-none shadow-sm rounded-[2rem] bg-white overflow-hidden">
+            <Card className="border-none shadow-sm rounded-[2rem] bg-card overflow-hidden">
               <CardHeader className="border-b bg-secondary/10 px-8 py-6">
                 <CardTitle className="text-lg font-headline flex items-center gap-2">
                   <TrendingUp className="h-5 w-5 text-primary" />
@@ -170,7 +170,7 @@ export default function AdminAnalyticsPage() {
                 <div className="h-[300px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={growthData}>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#333" />
                       <XAxis 
                         dataKey="name" 
                         axisLine={false} 
@@ -184,7 +184,7 @@ export default function AdminAnalyticsPage() {
                         tick={{fontSize: 12, fontWeight: 600, fill: '#94a3b8'}}
                       />
                       <Tooltip 
-                        contentStyle={{borderRadius: '16px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)'}}
+                        contentStyle={{borderRadius: '16px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)', backgroundColor: 'hsl(var(--card))', color: 'hsl(var(--foreground))'}}
                       />
                       <Line 
                         type="monotone" 
@@ -200,7 +200,7 @@ export default function AdminAnalyticsPage() {
               </CardContent>
             </Card>
 
-            <Card className="border-none shadow-sm rounded-[2rem] bg-white overflow-hidden">
+            <Card className="border-none shadow-sm rounded-[2rem] bg-card overflow-hidden">
               <CardHeader className="border-b bg-secondary/10 px-8 py-6">
                 <CardTitle className="text-lg font-headline flex items-center gap-2">
                   <BarChart3 className="h-5 w-5 text-primary" />
@@ -212,7 +212,7 @@ export default function AdminAnalyticsPage() {
                 <div className="h-[300px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={categoryData}>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#333" />
                       <XAxis 
                         dataKey="name" 
                         axisLine={false} 
@@ -226,8 +226,8 @@ export default function AdminAnalyticsPage() {
                         tick={{fontSize: 12, fontWeight: 600, fill: '#94a3b8'}}
                       />
                       <Tooltip 
-                        cursor={{fill: '#f8fafc'}}
-                        contentStyle={{borderRadius: '16px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)'}}
+                        cursor={{fill: 'rgba(255,255,255,0.05)'}}
+                        contentStyle={{borderRadius: '16px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)', backgroundColor: 'hsl(var(--card))', color: 'hsl(var(--foreground))'}}
                       />
                       <Bar dataKey="value" radius={[8, 8, 0, 0]} barSize={40}>
                         {categoryData.map((entry, index) => (

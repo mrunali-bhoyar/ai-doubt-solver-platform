@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Navbar } from "@/components/layout/Navbar";
@@ -124,7 +123,7 @@ export default function GroupsPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4F5FB]">
+    <div className="min-h-screen flex flex-col bg-background">
       <Navbar />
       <div className="flex-1 container mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
         <aside className="hidden lg:block lg:col-span-3">
@@ -143,7 +142,7 @@ export default function GroupsPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            <Card className="border-none shadow-sm rounded-3xl overflow-hidden">
+            <Card className="border-none shadow-sm rounded-3xl overflow-hidden bg-card">
               <CardHeader className="bg-primary/5 p-6 border-b">
                 <CardTitle className="text-lg flex items-center gap-2">
                   <Plus className="h-5 w-5 text-primary" />
@@ -174,14 +173,14 @@ export default function GroupsPage() {
                       className="rounded-xl min-h-[100px] resize-none"
                     />
                   </div>
-                  <Button type="submit" disabled={loading} className="w-full h-12 rounded-xl font-bold bg-primary hover:bg-primary/90">
+                  <Button type="submit" disabled={loading} className="w-full h-12 rounded-xl font-bold bg-primary hover:bg-primary/90 text-white">
                     {loading ? <Loader2 className="animate-spin h-5 w-5" /> : "Create Private Group"}
                   </Button>
                 </form>
               </CardContent>
             </Card>
 
-            <Card className="border-none shadow-sm rounded-3xl overflow-hidden">
+            <Card className="border-none shadow-sm rounded-3xl overflow-hidden bg-card">
               <CardHeader className="bg-accent/5 p-6 border-b">
                 <CardTitle className="text-lg flex items-center gap-2">
                   <Key className="h-5 w-5 text-accent" />
@@ -215,7 +214,7 @@ export default function GroupsPage() {
           </div>
 
           <div className="space-y-4">
-            <h2 className="text-2xl font-headline font-bold flex items-center gap-2 px-2">
+            <h2 className="text-2xl font-headline font-bold flex items-center gap-2 px-2 text-foreground">
               <Users className="h-6 w-6 text-primary" />
               My Private Groups
             </h2>
@@ -225,13 +224,13 @@ export default function GroupsPage() {
               ) : myGroups && myGroups.length > 0 ? (
                 myGroups.map(group => (
                   <Link key={group.id} href={`/groups/${group.id}`}>
-                    <Card className="border-none shadow-sm hover:shadow-md transition-all rounded-[2rem] h-full group">
+                    <Card className="border-none shadow-sm hover:shadow-md transition-all rounded-[2rem] h-full group bg-card">
                       <CardContent className="p-6 space-y-4">
                         <div className="h-12 w-12 bg-primary/10 rounded-2xl flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-colors">
                           <Users className="h-6 w-6" />
                         </div>
                         <div className="space-y-1">
-                          <h3 className="font-bold text-lg leading-tight line-clamp-1">{group.name}</h3>
+                          <h3 className="font-bold text-lg leading-tight line-clamp-1 text-foreground">{group.name}</h3>
                           <p className="text-xs text-muted-foreground line-clamp-2 min-h-[32px]">{group.description || 'Private academic group for sharing knowledge.'}</p>
                         </div>
                         <div className="flex items-center justify-between pt-2 border-t text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
@@ -243,7 +242,7 @@ export default function GroupsPage() {
                   </Link>
                 ))
               ) : (
-                <div className="col-span-full py-20 text-center bg-white rounded-[2.5rem] border-2 border-dashed">
+                <div className="col-span-full py-20 text-center bg-card rounded-[2.5rem] border-2 border-dashed">
                   <Users className="h-12 w-12 text-muted-foreground/30 mx-auto mb-4" />
                   <p className="text-muted-foreground font-medium">You haven't joined any private groups yet.</p>
                 </div>

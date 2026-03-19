@@ -72,7 +72,7 @@ export default function TeacherHubPage() {
   }, [user, isUserLoading, profileData, router]);
 
   if (isUserLoading || isProfileLoading) {
-    return <div className="min-h-screen flex items-center justify-center"><Loader2 className="animate-spin h-10 w-10 text-primary" /></div>;
+    return <div className="min-h-screen flex items-center justify-center bg-background"><Loader2 className="animate-spin h-10 w-10 text-primary" /></div>;
   }
 
   const teacherStats = [
@@ -83,7 +83,7 @@ export default function TeacherHubPage() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4F5FB]">
+    <div className="min-h-screen flex flex-col bg-background">
       <Navbar />
       <div className="flex-1 container mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
         <aside className="hidden lg:block lg:col-span-3">
@@ -120,7 +120,7 @@ export default function TeacherHubPage() {
              <div className="xl:col-span-2 space-y-6">
                 <div className="flex items-center justify-between">
                    <div className="space-y-1">
-                      <h2 className="text-2xl font-headline font-bold">Review Queue</h2>
+                      <h2 className="text-2xl font-headline font-bold text-foreground">Review Queue</h2>
                       <p className="text-sm text-muted-foreground">Community doubts that need expert verification.</p>
                    </div>
                    <Badge className="bg-primary/10 text-primary border-none font-bold">+15 Pts per Verification</Badge>
@@ -132,9 +132,9 @@ export default function TeacherHubPage() {
                    ) : reviewQueue.length > 0 ? (
                       reviewQueue.map(q => <QuestionCard key={q.id} question={q} />)
                    ) : (
-                      <div className="text-center py-20 bg-white rounded-[2rem] border-2 border-dashed">
+                      <div className="text-center py-20 bg-card rounded-[2rem] border-2 border-dashed">
                          <CheckCircle2 className="h-12 w-12 text-green-500 mx-auto mb-4" />
-                         <h3 className="text-xl font-headline font-bold">Queue is Clean!</h3>
+                         <h3 className="text-xl font-headline font-bold text-foreground">Queue is Clean!</h3>
                          <p className="text-muted-foreground">No questions currently need expert review.</p>
                       </div>
                    )}
@@ -142,9 +142,9 @@ export default function TeacherHubPage() {
              </div>
 
              <div className="space-y-8">
-                <Card className="border-none shadow-sm rounded-3xl overflow-hidden bg-white">
+                <Card className="border-none shadow-sm rounded-3xl overflow-hidden bg-card">
                    <CardHeader className="border-b bg-secondary/10">
-                      <CardTitle className="text-sm font-bold uppercase tracking-widest flex items-center gap-2">
+                      <CardTitle className="text-sm font-bold uppercase tracking-widest flex items-center gap-2 text-foreground">
                          <Award className="h-4 w-4 text-primary" />
                          Authority Rank
                       </CardTitle>
@@ -155,11 +155,11 @@ export default function TeacherHubPage() {
                             <ShieldCheck className="h-8 w-8 text-primary" />
                          </div>
                          <div>
-                            <p className="text-xl font-headline font-bold">Verified Expert</p>
+                            <p className="text-xl font-headline font-bold text-foreground">Verified Expert</p>
                             <p className="text-xs text-muted-foreground">Level 4 Educator Status</p>
                          </div>
                       </div>
-                      <div className="space-y-4 pt-4 border-t">
+                      <div className="space-y-4 pt-4 border-t border-border">
                          <div className="flex items-center justify-between text-xs font-bold">
                             <span className="text-muted-foreground uppercase tracking-tight">Verified Answers</span>
                             <span className="text-primary">{teacherStats[0].value}</span>
@@ -172,17 +172,17 @@ export default function TeacherHubPage() {
                    </CardContent>
                 </Card>
 
-                <div className="p-8 rounded-[2rem] bg-indigo-50 border-2 border-dashed border-indigo-200 text-center space-y-4">
-                   <div className="h-12 w-12 bg-white rounded-2xl flex items-center justify-center mx-auto shadow-sm">
-                      <MessageSquare className="h-6 w-6 text-indigo-600" />
+                <div className="p-8 rounded-[2rem] bg-secondary/20 border-2 border-dashed border-border text-center space-y-4">
+                   <div className="h-12 w-12 bg-card rounded-2xl flex items-center justify-center mx-auto shadow-sm">
+                      <MessageSquare className="h-6 w-6 text-primary" />
                    </div>
                    <div className="space-y-1">
-                      <h4 className="font-bold text-indigo-900">Education Leader</h4>
-                      <p className="text-xs text-indigo-700 leading-relaxed">
+                      <h4 className="font-bold text-foreground">Education Leader</h4>
+                      <p className="text-xs text-muted-foreground leading-relaxed">
                         Teachers who verify 50+ answers become "School Academy Leads" and unlock private collaboration rooms.
                       </p>
                    </div>
-                   <Button variant="outline" className="w-full rounded-xl border-indigo-200 text-indigo-700 hover:bg-indigo-100">
+                   <Button variant="outline" className="w-full rounded-xl border-border text-foreground hover:bg-secondary">
                      View Benefits
                    </Button>
                 </div>
