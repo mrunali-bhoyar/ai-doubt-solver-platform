@@ -3,7 +3,7 @@
 import { Navbar } from "@/components/layout/Navbar";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { QuestionCard } from "@/components/questions/QuestionCard";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { 
@@ -15,11 +15,11 @@ import {
   HelpCircle,
   FileText,
   Lock,
-  AlertCircle
+  SearchX
 } from "lucide-react";
-import { use, useState } from "react";
+import { use, useState, useMemo } from "react";
 import { useFirestore, useUser, useDoc, useCollection, useMemoFirebase } from "@/firebase";
-import { doc, query, collection, where, orderBy } from "firebase/firestore";
+import { doc, query, collection, orderBy, limit } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
 import { AskQuestionDialog } from "@/components/questions/AskQuestionDialog";
 
@@ -34,15 +34,22 @@ export default function GroupDetailPage({ params }: { params: Promise<{ groupId:
   const groupRef = useMemoFirebase(() => doc(db, 'groups', groupId), [db, groupId]);
   const { data: group, isLoading: loadingGroup } = useDoc(groupRef);
 
-  const questionsQuery = useMemoFirebase(() => {
+  // Simple query to avoid index requirement
+  const latestQuestionsQuery = useMemoFirebase(() => {
     return query(
       collection(db, 'questions'),
-      where('groupId', '==', groupId),
-      orderBy('createdAt', 'desc')
+      orderBy('createdAt', 'desc'),
+      limit(100)
     );
-  }, [db, groupId]);
+  }, [db]);
 
-  const { data: questions, isLoading: loadingQuestions, error: questionsError } = useCollection(questionsQuery);
+  const { data: rawQuestions, isLoading: loadingQuestions } = useCollection(latestQuestionsQuery);
+
+  // Filter client-side for group questions
+  const groupQuestions = useMemo(() => {
+    if (!rawQuestions) return [];
+    return rawQuestions.filter(q => q.groupId === groupId);
+  }, [rawQuestions, groupId]);
 
   const handleCopyInvite = () => {
     if (!group) return;
@@ -118,7 +125,7 @@ export default function GroupDetailPage({ params }: { params: Promise<{ groupId:
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-10">
                    {[
-                     { label: "Internal Doubts", value: questions?.length || 0, icon: HelpCircle },
+                     { label: "Internal Doubts", value: groupQuestions.length, icon: HelpCircle },
                      { label: "Total Members", value: group.memberIds.length, icon: Users },
                      { label: "Study Files", value: 0, icon: FileText },
                      { label: "Trust Score", value: "High", icon: ShieldCheck },
@@ -145,18 +152,12 @@ export default function GroupDetailPage({ params }: { params: Promise<{ groupId:
 
              <div className="space-y-4">
                 {loadingQuestions ? (
-                   <div className="flex justify-center py-20"><Loader2 className="animate-spin h-10 w-10 text-primary" /></div>
-                ) : questionsError ? (
-                   <div className="text-center py-20 bg-white rounded-[2.5rem] border-2 border-destructive/20 text-destructive p-8 space-y-2">
-                      <AlertCircle className="h-10 w-10 mx-auto opacity-50" />
-                      <h3 className="font-headline font-bold">Group Index Required</h3>
-                      <p className="text-xs italic opacity-70">A private index for this group's feed is being prepared by Firestore.</p>
-                   </div>
-                ) : questions && questions.length > 0 ? (
-                   questions.map(q => <QuestionCard key={q.id} question={q} />)
+                   <div className="flex justify-center py-20"><Loader2 className="animate-spin h-10 w-10 text-primary/30" /></div>
+                ) : groupQuestions.length > 0 ? (
+                   groupQuestions.map(q => <QuestionCard key={q.id} question={q} />)
                 ) : (
                    <div className="text-center py-20 bg-white rounded-[2.5rem] border-2 border-dashed space-y-4">
-                      <HelpCircle className="h-12 w-12 text-muted-foreground/30 mx-auto" />
+                      <SearchX className="h-12 w-12 text-muted-foreground/30 mx-auto" />
                       <div className="space-y-1">
                          <h3 className="font-bold text-lg">No internal doubts yet</h3>
                          <p className="text-sm text-muted-foreground">Start the conversation by asking a private question!</p>

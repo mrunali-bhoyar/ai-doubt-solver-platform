@@ -12,16 +12,15 @@ import {
   Award, 
   CheckCircle2, 
   TrendingUp, 
-  HelpCircle,
   MessageSquare,
   Loader2,
   Sparkles,
-  AlertCircle
+  SearchX
 } from "lucide-react";
 import { useFirestore, useUser, useCollection, useDoc, useMemoFirebase } from "@/firebase";
 import { collection, query, where, orderBy, limit, doc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 
 export default function TeacherHubPage() {
   const { user, isUserLoading } = useUser();
@@ -31,17 +30,25 @@ export default function TeacherHubPage() {
   const userDocRef = useMemoFirebase(() => user ? doc(db, 'users', user.uid) : null, [db, user]);
   const { data: profileData, isLoading: isProfileLoading } = useDoc(userDocRef);
 
-  // Get questions with answers but not solved/verified (Teacher's review queue)
-  const reviewQueueQuery = useMemoFirebase(() => {
+  // Simplified query: Get latest questions
+  const latestQuestionsQuery = useMemoFirebase(() => {
     return query(
       collection(db, 'questions'),
-      where('isSolved', '==', false),
-      orderBy('answerCount', 'desc'),
-      limit(10)
+      orderBy('createdAt', 'desc'),
+      limit(100)
     );
   }, [db]);
 
-  const { data: reviewQueue, isLoading: isLoadingQueue, error: queueError } = useCollection(reviewQueueQuery);
+  const { data: rawQuestions, isLoading: isLoadingQueue } = useCollection(latestQuestionsQuery);
+
+  // Filter client-side for unsolved questions with answers (Teacher's review queue)
+  const reviewQueue = useMemo(() => {
+    if (!rawQuestions) return [];
+    return rawQuestions
+      .filter(q => !q.isSolved && (q.answerCount || 0) > 0)
+      .sort((a, b) => (b.answerCount || 0) - (a.answerCount || 0))
+      .slice(0, 10);
+  }, [rawQuestions]);
 
   // Get teacher's own activity
   const myOfficialAnswersQuery = useMemoFirebase(() => {
@@ -84,7 +91,6 @@ export default function TeacherHubPage() {
         </aside>
         
         <main className="lg:col-span-9 space-y-8">
-          {/* Teacher Hero */}
           <div className="bg-gradient-to-br from-primary to-indigo-900 rounded-[2.5rem] p-10 text-white relative overflow-hidden shadow-2xl">
              <ShieldCheck className="absolute -right-10 -bottom-10 h-64 w-64 text-white/10" />
              <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-8">
@@ -122,14 +128,8 @@ export default function TeacherHubPage() {
 
                 <div className="space-y-4">
                    {isLoadingQueue ? (
-                      <div className="flex justify-center py-20"><Loader2 className="animate-spin h-10 w-10 text-primary" /></div>
-                   ) : queueError ? (
-                      <div className="text-center py-20 bg-white rounded-[2rem] border-2 border-destructive/20 text-destructive p-8 space-y-2">
-                         <AlertCircle className="h-10 w-10 mx-auto opacity-50" />
-                         <h3 className="font-headline font-bold">Queue Optimization Required</h3>
-                         <p className="text-xs italic opacity-70">A composite index is building to enable smart review prioritization.</p>
-                      </div>
-                   ) : reviewQueue && reviewQueue.length > 0 ? (
+                      <div className="flex justify-center py-20"><Loader2 className="animate-spin h-10 w-10 text-primary/30" /></div>
+                   ) : reviewQueue.length > 0 ? (
                       reviewQueue.map(q => <QuestionCard key={q.id} question={q} />)
                    ) : (
                       <div className="text-center py-20 bg-white rounded-[2rem] border-2 border-dashed">

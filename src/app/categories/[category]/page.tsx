@@ -6,9 +6,10 @@ import { QuestionCard } from "@/components/questions/QuestionCard";
 import { TrendingQuestions } from "@/components/questions/TrendingQuestions";
 import { Badge } from "@/components/ui/badge";
 import { useFirestore, useCollection, useMemoFirebase } from "@/firebase";
-import { collection, query, where, orderBy } from "firebase/firestore";
+import { collection, query, orderBy, limit } from "firebase/firestore";
 import { useParams } from "next/navigation";
-import { Loader2, SearchX, AlertCircle } from "lucide-react";
+import { Loader2, SearchX } from "lucide-react";
+import { useMemo } from "react";
 
 export default function CategoryPage() {
   const params = useParams();
@@ -16,18 +17,25 @@ export default function CategoryPage() {
   const categoryName = categoryId.charAt(0).toUpperCase() + categoryId.slice(1);
   const db = useFirestore();
 
-  const categoryQuery = useMemoFirebase(() => {
+  // Fetch latest questions without complex filters to avoid index requirements
+  const allQuestionsQuery = useMemoFirebase(() => {
     return query(
       collection(db, 'questions'),
-      where('categoryId', '==', categoryId),
-      orderBy('createdAt', 'desc')
+      orderBy('createdAt', 'desc'),
+      limit(100)
     );
-  }, [db, categoryId]);
+  }, [db]);
 
-  const { data: questions, isLoading, error } = useCollection(categoryQuery);
+  const { data: rawQuestions, isLoading } = useCollection(allQuestionsQuery);
+
+  // Filter client-side for the specific category
+  const filteredQuestions = useMemo(() => {
+    if (!rawQuestions) return [];
+    return rawQuestions.filter(q => q.categoryId === categoryId);
+  }, [rawQuestions, categoryId]);
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col bg-[#F4F5FB]">
       <Navbar />
       <div className="flex-1 container mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
         <aside className="hidden lg:block lg:col-span-3">
@@ -44,23 +52,13 @@ export default function CategoryPage() {
           <div className="space-y-4">
             {isLoading ? (
               <div className="flex justify-center py-20">
-                <Loader2 className="h-10 w-10 animate-spin text-primary" />
+                <Loader2 className="h-10 w-10 animate-spin text-primary/30" />
               </div>
-            ) : error ? (
-              <div className="text-center py-20 bg-white rounded-[2rem] border-2 border-destructive/20 text-destructive p-8 space-y-4">
-                <AlertCircle className="h-12 w-12 mx-auto" />
-                <div>
-                  <h3 className="text-xl font-headline font-bold">Query Index Required</h3>
-                  <p className="text-sm opacity-80 max-w-md mx-auto italic">
-                    This subject view requires a composite index. It may take a few minutes to build in the Firebase Console.
-                  </p>
-                </div>
-              </div>
-            ) : questions && questions.length > 0 ? (
-              questions.map(q => <QuestionCard key={q.id} question={q} />)
+            ) : filteredQuestions.length > 0 ? (
+              filteredQuestions.map(q => <QuestionCard key={q.id} question={q} />)
             ) : (
               <div className="text-center py-20 bg-white rounded-[2rem] border-2 border-dashed">
-                <SearchX className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                <SearchX className="h-12 w-12 text-muted-foreground/30 mx-auto mb-4" />
                 <h3 className="text-xl font-headline font-bold">No questions found</h3>
                 <p className="text-muted-foreground">Be the first to ask a doubt in {categoryName}!</p>
               </div>
