@@ -1,29 +1,112 @@
-# SmartDoubt AI
+# SmartDoubt AI – AI Smart Doubt Solver with Learning Analytics
 
-SmartDoubt AI is a production-ready, full-stack online doubt-solving platform powered by Next.js, Firebase, and Google Gemini (via Genkit).
+## 📌 Overview
 
-## 🌟 Features
+SmartDoubt AI is an intelligent web platform that helps students get **instant answers to their academic doubts** using Artificial Intelligence.
+It also provides **learning analytics** to track performance and improve study outcomes.
 
-- 🔐 **Full Authentication**: Email/Password and Google Sign-in.
-- ❓ **Real-time Doubts**: Ask, edit, and delete academic questions with image support.
-- 💬 **Expert Answers**: Community-driven answer system with "Mark as Best" functionality.
-- 🧠 **AI Engine**: Instant step-by-step solutions using Gemini Pro 1.5.
-- 🔔 **Live Notifications**: Real-time alerts for answers and AI results.
-- 🏆 **Gamification**: Reputation system with levels, points, and badges.
-- 🌓 **Modern UI**: Fully responsive dashboard with Dark/Light mode support.
 
-## 🛠️ Tech Stack
+## 🎯 Problem Statement
 
-- **Framework**: Next.js 15 (App Router)
-- **Backend**: Firebase (Auth, Firestore, Storage)
-- **AI**: Genkit + Google Gemini
-- **Styling**: Tailwind CSS + ShadCN UI
-- **Icons**: Lucide React
+Students often struggle to get:
 
-## 🚀 Getting Started
+* Instant and accurate answers
+* Personalized learning support
+* Interactive doubt-solving platforms
 
-To set up the project and deploy it to production, please follow the detailed instructions in [docs/SETUP.md](./docs/SETUP.md).
 
-## 📄 License
+## 💡 Solution
 
-MIT
+SmartDoubt AI solves this by:
+
+* Providing **AI-generated answers in real-time**
+* Enabling **peer-to-peer doubt solving**
+* Offering **data-driven learning insights**
+
+
+## 🚀 Features
+
+* 🤖 AI-powered doubt solving (Gemini API)
+* 👥 User authentication (Login/Signup)
+* 💬 Question & Answer system
+* 👍 Upvote / Downvote system
+* 🏆 Gamification (points, leaderboard)
+* 📊 Learning Analytics Dashboard
+* 🌙 Light/Dark Mode support
+* 🔔 Notifications system
+
+
+## 🛠 Tech Stack
+
+### Frontend
+
+* React.js
+* Tailwind CSS
+
+### Backend
+
+* Firebase Authentication
+* Firestore Database
+* Firebase Storage
+
+### AI Integration
+
+* Google Gemini API
+
+
+## ⚙️ How It Works
+
+1. User logs in / signs up
+2. User asks a question
+3. AI processes the query
+4. Answer is generated and displayed
+5. Data is stored in Firestore
+6. Analytics track user performance
+
+
+## 📊 Learning Analytics
+
+* Tracks user activity
+* Identifies weak subjects
+* Provides personalized recommendations
+* Displays progress insights
+
+## 🔐 Security
+
+* Firebase Authentication for secure login
+* Firestore rules for data protection
+* No sensitive data exposed
+
+
+## 📈 Feasibility
+
+* Low-cost cloud-based solution
+* Scalable for schools & colleges
+* Easy deployment using Firebase
+
+
+## 🌍 Impact
+
+* Faster learning with instant answers
+* Personalized study experience
+* Improved academic performance
+* Accessible learning support
+
+
+## 🔮 Future Scope
+
+* Mobile application
+* Advanced AI tutor (chat-based learning)
+* LMS integration
+* Offline support
+
+
+## 🙌 Acknowledgement
+
+This project was developed as part of a **Datathon** to demonstrate the power of AI in education.
+
+
+## ⭐ Conclusion
+
+SmartDoubt AI transforms traditional doubt solving into a **smart, personalized, and data-driven learning experience**.
+
